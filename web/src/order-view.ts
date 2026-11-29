@@ -1,4 +1,5 @@
 import { orderNumber, orderTotal, type Order, type OrderStatus } from './api';
+import { localPhone } from '../../shared/phone.mjs';
 
 export function dashboardMetrics(orders: readonly Order[]) {
   const active = orders.filter((order) => !['cancelled', 'returned'].includes(order.status));
@@ -21,7 +22,7 @@ export function filterOrders(orders: readonly Order[], status: 'all' | OrderStat
     if (status !== 'all' && order.status !== status) return false;
     if (!needle) return true;
     const searchable = [
-      orderNumber(order), order.customer, order.phone, ...(order.additionalPhones || []), order.product, order.sku,
+      orderNumber(order), order.customer, order.phone, localPhone(order.phone), ...(order.additionalPhones || []).flatMap((phone) => [phone, localPhone(phone)]), order.product, order.sku,
       ...(order.items || []).flatMap((item) => [item.product, item.sku]),
       order.city, order.area, order.address, order.shipmentReference,
       order.agentName, order.createdByName,

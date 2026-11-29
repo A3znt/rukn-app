@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Box, Check, CircleAlert, Plus, RefreshCw, Trash2, Truck, X } from 'lucide-react';
 import { api, money, orderTotal, type Actor, type AgentSummary, type OrderInput, type OrderItem, type Package, type WarehouseProduct } from './api';
+import { localPhone } from '../../shared/phone.mjs';
 
 interface Location { city: string; areas: string[] }
 interface Quote { serviceId: string; deliveryFee: number; components: { label: string; amount: number }[] }
@@ -12,7 +13,7 @@ const cachedCatalog = () => catalogCache && catalogCache.expiresAt > Date.now() 
 export default function OrderForm({ initial, knownOrders = [], carrierEdit = false, onClose, onCreate, busy, defaultServiceId, agents, actor }: Props) {
   const [form, setForm] = useState<OrderInput>(() => {
     const base: OrderInput = initial ?? { id: crypto.randomUUID(), source: 'facebook', customer: '', phone: '', additionalPhones: [], city: '', area: '', address: '', product: '', warehouseProductId: '', warehouseVariantId: '', quantity: 1, unitPrice: 0, deliveryFee: 0, paid: 0, weightKg: 0, notes: '', serviceId: defaultServiceId };
-    return { ...base, items: base.items?.length ? base.items : [{ product: base.product, quantity: base.quantity,
+    return { ...base, phone: localPhone(base.phone), additionalPhones: base.additionalPhones?.map(localPhone), items: base.items?.length ? base.items : [{ product: base.product, quantity: base.quantity,
       unitPrice: base.unitPrice, warehouseProductId: base.warehouseProductId, warehouseVariantId: base.warehouseVariantId }] };
   });
   const [locations, setLocations] = useState<Location[]>(() => cachedCatalog()?.locations || []);

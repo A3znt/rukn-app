@@ -39,6 +39,8 @@ test('search matches phone, city, shipment and explicit status', () => {
   assert.equal(filterOrders(orders, 'delivered', 'SHIP-01').length, 0);
   assert.equal(filterOrders(orders, 'all', 'طرابلس').length, 2);
   assert.equal(filterOrders(orders, 'all', '218922345678').length, 1);
+  assert.equal(filterOrders(orders, 'all', '0912345678').length, 2);
+  assert.equal(filterOrders(orders, 'all', '0922345678').length, 1);
 });
 
 test('seven-day activity excludes invalid dates and outside-window orders', () => {

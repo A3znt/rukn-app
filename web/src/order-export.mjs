@@ -3,6 +3,7 @@
  * CSV injection is mitigated because spreadsheet applications may execute
  * cells beginning with formula operators when an export is opened.
  */
+import { localPhone } from '../../shared/phone.mjs';
 const headings = [
   'رقم الطلب', 'تاريخ الإنشاء', 'الزبون', 'رقم الهاتف', 'المصدر',
   'المنتج', 'الكمية', 'سعر القطعة', 'رسوم التوصيل', 'الإجمالي',
@@ -36,12 +37,12 @@ export function exportOrdersCsv(orders) {
     const total = items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0) + order.deliveryFee;
     const remaining = Math.max(0, total - order.paid);
     lines.push([
-      order.exportNumber, order.createdAt, order.customer, order.phone,
+      order.exportNumber, order.createdAt, order.customer, localPhone(order.phone),
       order.source === 'instagram' ? 'إنستغرام' : 'فيسبوك',
       order.product, order.quantity, order.unitPrice, order.deliveryFee,
       total, order.paid, remaining, statuses[order.status] || order.status,
       order.shipmentReference, order.city, order.area, order.address,
-      order.agentName || '', order.notes, (order.additionalPhones || []).join(' / '), order.weightKg || '',
+      order.agentName || '', order.notes, (order.additionalPhones || []).map(localPhone).join(' / '), order.weightKg || '',
       items.map((item) => `${item.product} × ${item.quantity} × ${item.unitPrice}`).join(' | '), order.paymentMethod || 'كاش',
     ].map(csvCell).join(','));
   }

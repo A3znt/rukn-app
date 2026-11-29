@@ -7,7 +7,7 @@ const read = (path) => readFile(new URL('../' + path, import.meta.url), 'utf8');
 test('copy stays on useful identifiers and contact details, not dashboard totals', async () => {
   const [main, copy] = await Promise.all([read('web/src/main.tsx'), read('web/src/CopyButton.tsx')]);
   assert.match(main, /<CopyButton value=\{orderNumber\(order\)\}/);
-  assert.match(main, /label="رقم الهاتف الأساسي" value=\{order\.phone\} copyable/);
+  assert.match(main, /label="رقم الهاتف الأساسي" value=\{localPhone\(order\.phone\)\} copyable/);
   assert.match(main, /label="رقم التتبع"[^>]*copyable/);
   assert.doesNotMatch(main, /label="الإجمالي"[^>]*copyable/);
   const metric = main.slice(main.indexOf('function Metric('), main.indexOf('function FlowStep('));

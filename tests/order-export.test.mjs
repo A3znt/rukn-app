@@ -25,6 +25,7 @@ test('export preserves Arabic and computes monetary fields without guessing stat
   assert.ok(csv.startsWith('\ufeff'));
   assert.match(csv, /"رقم الطلب","تاريخ الإنشاء"/);
   assert.match(csv, /"000000123456"/);
+  assert.match(csv, /"0912345678"/);
   assert.match(csv, /"'=DANGEROUS"/);
   assert.match(csv, /"إنستغرام"/);
   assert.match(csv, /"225","30","195"/);

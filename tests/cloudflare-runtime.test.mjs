@@ -8,7 +8,51 @@ test('Darb processing remains separate from out for delivery', () => {
 });
 import { generateKeyPairSync, scryptSync } from 'node:crypto';
 import { binding, ordersStore, withContext } from '../cloudflare/runtime.mjs';
-import { adminPasswordValid, editPendingShipment, ensureValidCollection, isAuthenticated, listWarehouseProducts, productSubtotal, quoteOrder, removeOrder, resalaDeliveryStatus, sameOrigin, sendStageSms, sessionCookie, shippingComponents, shippingFeeFromEstimate, syncOrder, syncSmsDelivery, updateOrder, validateOrder, warehouseSelection } from '../cloudflare/core.mjs';
+import { adminPasswordValid, darb, editPendingShipment, ensureValidCollection, isAuthenticated, listWarehouseProducts, productSubtotal, quoteOrder, removeOrder, resalaDeliveryStatus, sameOrigin, sendStageSms, sessionCookie, shippingComponents, shippingFeeFromEstimate, syncOrder, syncSmsDelivery, updateOrder, validateOrder, warehouseSelection } from '../cloudflare/core.mjs';
+import { localPhone } from '../shared/phone.mjs';
+
+test('Libyan phone numbers display locally without changing the API format', () => {
+  assert.equal(localPhone('218941234567'), '0941234567');
+  assert.equal(localPhone('+218941234567'), '0941234567');
+  assert.equal(localPhone('0941234567'), '0941234567');
+  assert.equal(localPhone('invalid'), 'invalid');
+});
+
+test('Darb empty DELETE success and already missing shipment archive safely', async () => {
+  const previousFetch = globalThis.fetch;
+  const id = '88888888-8888-4888-8888-888888888888';
+  const shipmentId = 'aaaaaaaaaaaaaaaaaaaaaaaa';
+  let missing = false;
+  let rejectDelete = false;
+  globalThis.fetch = async (url, init) => {
+    const path = new URL(url).pathname;
+    if (init.method === 'DELETE') return rejectDelete
+      ? Response.json({ status: false, messages: [{ message: 'Deletion rejected' }] }, { status: 400 })
+      : new Response(null, { status: 204 });
+    if (path === '/api/local/shipments/') return Response.json({ status: true, data: { results: missing ? [] : [{ _id: shipmentId, reference: '1234567', status: 'pending' }] } });
+    if (path === `/api/local/shipments/${shipmentId}`) return Response.json({ status: false, messages: [{ message: 'Not found' }] }, { status: 404 });
+    throw new Error('Unexpected carrier request');
+  };
+  try {
+    await withContext({ DB: fakeD1(), DARB_API_KEY: 'fixture', DARB_ACCOUNT_ID: 'fixture' }, async () => {
+      assert.equal(await darb('DELETE', `/api/local/shipments/${shipmentId}`), null);
+      const base = { id, shipmentId, shipmentReference: '1234567', status: 'confirmed', createdAt: '2026-11-29T00:00:00Z' };
+      await ordersStore().setJSON(`orders/${id}`, base);
+      const archivedByDelete = await removeOrder(id);
+      assert.ok(archivedByDelete.deletedAt && archivedByDelete.carrierDeletedAt);
+      assert.equal(archivedByDelete.darbStatus, 'deleted');
+      await ordersStore().setJSON(`orders/${id}`, base);
+      rejectDelete = true;
+      await assert.rejects(removeOrder(id), /لم نحذف سجل ركن/);
+      assert.equal((await ordersStore().get(`orders/${id}`)).deletedAt, undefined);
+      rejectDelete = false;
+      missing = true;
+      const archived = await removeOrder(id);
+      assert.ok(archived.deletedAt && archived.carrierDeletedAt);
+      assert.equal(archived.darbStatus, 'already_deleted');
+    });
+  } finally { globalThis.fetch = previousFetch; }
+});
 import { cancelPayout, completePayout, eligibleCommissions, getPayoutProfile, listPayoutRequests, requestPayout, savePayoutProfile, validatePayoutProfile } from '../cloudflare/payouts.mjs';
 import { commissionSummary, financeSummary } from '../cloudflare/finance.mjs';
 

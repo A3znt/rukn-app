@@ -183,10 +183,13 @@ export async function darb(method, path, body) {
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch { throw new Error('اتصال درب السبيل غير مؤكد. راجع لوحة الشركة قبل إعادة الإرسال.'); }
+  if (method === 'DELETE' && response.status === 204) return null;
   const result = await response.json().catch(() => ({}));
   if (!response.ok || result.status !== true) {
     const issue = result.messages?.[0];
-    throw new Error(`${issue?.message || `Darb HTTP ${response.status}`}${issue?.location ? ` (${issue.location})` : ''}`);
+    const error = new Error(`${issue?.message || `Darb HTTP ${response.status}`}${issue?.location ? ` (${issue.location})` : ''}`);
+    error.status = response.status;
+    throw error;
   }
   return result.data;
 }
@@ -586,7 +589,10 @@ async function findStoredShipment(order) {
   }
   let record = matches[0] || null;
   if (!record && /^[a-f0-9]{24}$/i.test(order.shipmentId || '')) {
-    const detail = await darb('GET', `/api/local/shipments/${order.shipmentId}`);
+    let detail;
+    try { detail = await darb('GET', `/api/local/shipments/${order.shipmentId}`); }
+    catch (error) { if (error.status !== 404) throw error; }
+    if (detail === undefined) return null;
     const directRows = Array.isArray(detail) ? detail : detail?.results;
     if (!Array.isArray(directRows)) throw new Error('درب السبيل لم يؤكد غياب الشحنة. لم نغيّر الطلب.');
     if (directRows.length > 0) record = directRows.find((row) => String(row?._id) === String(order.shipmentId)) || null;
@@ -653,8 +659,17 @@ export async function removeOrder(id) {
     }
     return updateOrder(id, { deletedAt: new Date().toISOString() }, entry.etag);
   }
-  const record = await findStoredShipment(order);
-  if (record) await darb('DELETE', '/api/local/shipments/' + record._id);
+  let record = await findStoredShipment(order);
+  if (record) {
+    try { await darb('DELETE', '/api/local/shipments/' + record._id); }
+    catch (error) {
+      let remaining;
+      try { remaining = await findStoredShipment(order); }
+      catch { throw new Error(`تعذر تأكيد حذف الشحنة من درب السبيل: ${error.message}. لم نحذف سجل ركن.`); }
+      if (remaining) throw new Error(`درب السبيل رفض حذف الشحنة: ${error.message}. لم نحذف سجل ركن.`);
+      record = null;
+    }
+  }
   const now = new Date().toISOString();
   return updateOrder(id, { deletedAt: now, carrierDeletedAt: now, status: 'cancelled',
     darbStatus: record ? 'deleted' : 'already_deleted', shippingError: '' });
