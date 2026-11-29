@@ -68,6 +68,8 @@ function App() {
   const [filter, setFilter] = useState<'all' | OrderStatus>('all');
   const [sort, setSort] = useState<OrderSort>('newest');
   const [visibleLimit, setVisibleLimit] = useState(30);
+  const [batchMode, setBatchMode] = useState(false);
+  const [selectedOrderIds, setSelectedOrderIds] = useState<Set<string>>(() => new Set());
   const searchInputRef = useRef<HTMLInputElement>(null);
   const focusSearchAfterNavigation = useRef(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -120,6 +122,8 @@ function App() {
     setQuery('');
     setFilter('all');
     setVisibleLimit(30);
+    setBatchMode(false);
+    setSelectedOrderIds(new Set());
     setRefreshing(false);
     setBusy(false);
     setAuthenticated(false);
@@ -247,6 +251,7 @@ function App() {
   const weekPeak = Math.max(1, ...weeklyActivity.map((day) => day.count));
   const visible = useMemo(() => sortOrders(filterOrders(data.orders, filter, query), sort), [data.orders, filter, query, sort]);
   const shippingOrders = useMemo(() => sortOrders(filterOrders(data.orders.filter((o) => o.shipmentReference), 'all', query), sort), [data.orders, query, sort]);
+  const batchOrders = useMemo(() => sortOrders(data.orders.filter((order) => selectedOrderIds.has(order.id)), sort), [data.orders, selectedOrderIds, sort]);
   const unreadNotifications = data.notifications.filter((item) => !item.readAt).length;
 
   async function enablePhoneNotifications() {
@@ -350,9 +355,9 @@ function App() {
   async function update(id: string, patch: Record<string, unknown>, success: string) {
     try { await action(() => api<Order>('updateOrder', { id, ...patch }), success); } catch { /* toast explains the error */ }
   }
-  const navigate = (next: View) => { setView(next); setMenuOpen(false); setFilter('all'); setQuery(''); setVisibleLimit(30); };
+  const navigate = (next: View) => { setView(next); setMenuOpen(false); setFilter('all'); setQuery(''); setVisibleLimit(30); setBatchMode(false); setSelectedOrderIds(new Set()); };
   const openOrders = (status: 'all' | OrderStatus) => {
-    setView('orders'); setMenuOpen(false); setFilter(status); setQuery(''); setVisibleLimit(30);
+    setView('orders'); setMenuOpen(false); setFilter(status); setQuery(''); setVisibleLimit(30); setBatchMode(false); setSelectedOrderIds(new Set());
     window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   };
   function downloadOrders(orders: Order[]) {
@@ -375,6 +380,32 @@ function App() {
         const objectUrl = url;
         window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
       }
+    }
+  }
+  function toggleBatchOrder(id: string) {
+    setSelectedOrderIds((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  }
+  function toggleAllBatchOrders(orders: Order[]) {
+    setSelectedOrderIds((current) => {
+      const next = new Set(current);
+      if (orders.every((order) => next.has(order.id))) orders.forEach((order) => next.delete(order.id));
+      else orders.forEach((order) => next.add(order.id));
+      return next;
+    });
+  }
+  async function copyBatchCodes(kind: 'rukn' | 'darb') {
+    if (!batchOrders.length) return;
+    const lines = batchOrders.map((order) => kind === 'rukn' ? orderNumber(order) : order.shipmentReference).filter(Boolean);
+    if (!lines.length) return;
+    try {
+      await navigator.clipboard.writeText(lines.join('\n'));
+      setToast(`نُسخ ${lines.length} كود ${kind === 'rukn' ? 'من ركن' : 'من درب السبيل'}.`);
+    } catch {
+      setToast('تعذر النسخ من المتصفح. جرّب فتح ركن عبر HTTPS والسماح للحافظة.');
     }
   }
 
@@ -460,12 +491,14 @@ function App() {
                     <option value="newest">الأحدث</option><option value="oldest">الأقدم</option><option value="highest_total">الأعلى قيمة</option><option value="lowest_total">الأقل قيمة</option>
                   </select>
                 </label>
+                <button className="btn ghost" type="button" aria-pressed={batchMode} onClick={() => { setBatchMode(!batchMode); setSelectedOrderIds(new Set()); }}>{batchMode ? 'إنهاء التحديد' : 'تحديد أكواد'}</button>
                 <button className="btn ghost export-button" disabled={!visible.length} onClick={() => downloadOrders(visible)} title="تصدير النتائج الظاهرة فقط"><Download size={16} /> CSV</button>
               </div>
               <span className="count-pill">{visible.length} طلب</span>
             </div>
             <div className="filters">{([['all', 'الكل'], ['creating', 'جاري الإنشاء'], ['confirmed', 'قيد التجهيز'], ['processing', 'قيد المعالجة'], ['on_way', 'في الطريق'], ['postponed', 'مؤجل'], ['delivery_failed', 'تعذّر التوصيل'], ['delivered', 'تم التسليم'], ['returned', 'مرتجع'], ['cancelled', 'ملغي'], ['attention', 'يحتاج مراجعة']] as const).map(([key, label]) => <button key={key} type="button" className={filter === key ? 'selected' : ''} aria-pressed={filter === key} onClick={() => setFilter(key)}>{label}</button>)}</div>
-            {visible.length ? <><OrderList orders={visible.slice(0, visibleLimit)} onSelect={setSelected} />{visible.length > visibleLimit && <div className="load-more"><span>عرض {visibleLimit} من {visible.length} طلب</span><button type="button" className="btn ghost" onClick={() => setVisibleLimit((value) => value + 30)}>عرض المزيد</button></div>}</> : <Empty title={query.trim() || filter !== 'all' ? 'لا توجد طلبات مطابقة' : 'ما فيش طلبات هنا بعد'} description={query.trim() || filter !== 'all' ? 'جرّب تغيير البحث أو حالة الطلب.' : 'أضف أول طلب جديد.'} onClick={query.trim() || filter !== 'all' ? undefined : () => setFormOpen(true)} />}
+            {batchMode && <div className="batch-code-bar"><div><strong>{batchOrders.length} طلبية محددة</strong><small>حدّد من القائمة، أو اختر كل نتائج البحث والتصفية. كل كود يُنسخ في سطر مستقل.</small></div><div className="batch-code-actions"><button type="button" className="btn ghost" disabled={!visible.length} onClick={() => toggleAllBatchOrders(visible)}>{visible.length && visible.every((order) => selectedOrderIds.has(order.id)) ? 'إلغاء تحديد النتائج' : `تحديد النتائج (${visible.length})`}</button><button type="button" className="btn ghost" disabled={!batchOrders.length} onClick={() => void copyBatchCodes('rukn')}>نسخ أكواد ركن</button><button type="button" className="btn ghost" disabled={!batchOrders.some((order) => order.shipmentReference)} onClick={() => void copyBatchCodes('darb')}>نسخ أكواد درب السبيل</button><button type="button" className="btn primary" disabled={!batchOrders.length} onClick={() => window.print()}>طباعة الملصقات</button></div></div>}
+            {visible.length ? <><OrderList orders={visible.slice(0, visibleLimit)} onSelect={setSelected} batchMode={batchMode} selectedIds={selectedOrderIds} onToggle={toggleBatchOrder} />{visible.length > visibleLimit && <div className="load-more"><span>عرض {visibleLimit} من {visible.length} طلب</span><button type="button" className="btn ghost" onClick={() => setVisibleLimit((value) => value + 30)}>عرض المزيد</button></div>}</> : <Empty title={query.trim() || filter !== 'all' ? 'لا توجد طلبات مطابقة' : 'ما فيش طلبات هنا بعد'} description={query.trim() || filter !== 'all' ? 'جرّب تغيير البحث أو حالة الطلب.' : 'أضف أول طلب جديد.'} onClick={query.trim() || filter !== 'all' ? undefined : () => setFormOpen(true)} />}
           </div>
         </>}
 
@@ -523,6 +556,7 @@ function App() {
     }} busy={busy} actor={data.actor} agents={data.agents} resalaConfigured={data.resalaConfigured} />}
     {notificationsOpen && <NotificationsPanel items={data.notifications} actor={data.actor} agents={data.agents} phoneSupported={phoneSupported} phoneEnabled={phoneEnabled} busy={busy} onClose={() => setNotificationsOpen(false)} onEnablePhone={() => void enablePhoneNotifications()} onDisablePhone={() => void disablePhoneNotifications()} onTestPhone={() => testPhoneNotifications()} onRead={(item) => void markRead(item)} onMarkAll={async () => { const items = await action(() => api<NotificationRecord[]>('markAllNotificationsRead')); const changed = new Map(items.map((item) => [item.id, item])); setData((current) => ({ ...current, notifications: current.notifications.map((item) => changed.get(item.id) || item) })); }} onSend={async (recipient, title, body) => { const result = await action(() => api<{ count: number }>('sendNotification', { recipient, title, body })); setToast(`تم إرسال الإشعار إلى ${result.count} حساب.`); }} onOpen={(item) => { void markRead(item); setNotificationsOpen(false); if (item.kind === 'daily_digest') { navigate('overview'); return; } if (item.kind.startsWith('payout_')) { navigate(data.actor.role === 'admin' ? 'team' : 'wallet'); return; } void refresh().then((latest) => { if (latest.actor.id !== data.actor.id) return; const order = latest.orders.find((row) => row.id === item.orderId); if (order) setSelected(order); else setToast('هذه الطلبية لم تعد ضمن طلباتك الحالية.'); }).catch(() => setToast('تعذر فتح الطلب. حدّث القائمة وحاول مجددًا.')); }} />}
     {toast && <div className="toast" role="status" aria-live="polite"><Bell size={18} /><span>{toast}</span><button onClick={() => setToast('')} aria-label="إغلاق"><X size={15} /></button></div>}
+    <section className="batch-print-sheet" aria-hidden="true"><header><strong>ركن · ملصقات الطلبات</strong><span>{new Intl.DateTimeFormat('ar-LY', { dateStyle: 'short' }).format(new Date())}</span></header><div className="batch-print-grid">{batchOrders.map((order) => <article className="batch-print-label" key={order.id}><strong>{order.customer}</strong><span>{order.city}{order.area ? ` · ${order.area}` : ''}</span><b dir="ltr">{orderNumber(order)}</b><small>كود ركن</small>{order.shipmentReference && <><b dir="ltr">{order.shipmentReference}</b><small>كود درب السبيل</small></>}</article>)}</div></section>
   </div>;
 }
 
@@ -543,15 +577,16 @@ function orderProductSummary(order: Order) {
   const items = order.items?.length ? order.items : [order];
   return `${items[0].product} × ${items[0].quantity}${items.length > 1 ? ` · +${items.length - 1} منتج` : ''}`;
 }
-function OrderList({ orders, onSelect, compact = false, showTracking = false }: { orders: Order[]; onSelect: (order: Order) => void; compact?: boolean; showTracking?: boolean }) {
+function OrderList({ orders, onSelect, compact = false, showTracking = false, batchMode = false, selectedIds, onToggle }: { orders: Order[]; onSelect: (order: Order) => void; compact?: boolean; showTracking?: boolean; batchMode?: boolean; selectedIds?: Set<string>; onToggle?: (id: string) => void }) {
   return <div className={`order-list ${compact ? 'compact' : ''}`}>
     <div className="table-head"><span>الزبون / الطلب</span><span>المصدر</span><span>التاريخ</span><span>القيمة</span><span>الحالة</span><span /></div>
     {orders.map((order) => <div
-      className="order-row" role="group" key={order.id}
+      className={`order-row ${batchMode ? 'batch-select-row' : ''} ${selectedIds?.has(order.id) ? 'batch-selected' : ''}`} role="group" key={order.id}
       aria-label={`طلب رقم ${orderNumber(order)} للزبون ${order.customer}`}
     >
-      <button type="button" className="row-open-action" onClick={() => onSelect(order)}
-        aria-label={`فتح الطلب ${orderNumber(order)} للزبون ${order.customer}`} />
+      <button type="button" className="row-open-action" aria-pressed={batchMode ? selectedIds?.has(order.id) : undefined} onClick={() => batchMode ? onToggle?.(order.id) : onSelect(order)}
+        aria-label={batchMode ? `${selectedIds?.has(order.id) ? 'إلغاء تحديد' : 'تحديد'} الطلب ${orderNumber(order)}` : `فتح الطلب ${orderNumber(order)} للزبون ${order.customer}`} />
+      {batchMode && <span className="batch-row-check" aria-hidden="true">{selectedIds?.has(order.id) && <Check size={16} />}</span>}
       <div className="order-customer"><span className="customer-avatar">{order.customer.slice(0, 1)}</span><span>
         <strong>{order.customer}</strong>
         <span className="order-id-line"><small>طلب رقم <b dir="ltr">{orderNumber(order)}</b></small></span>

@@ -20,13 +20,25 @@ test('copy stays on useful identifiers and contact details, not dashboard totals
 
 test('order listing opens details without copy controls intercepting the row', async () => {
   const source = await read('web/src/main.tsx');
-  assert.match(source, /className="order-row" role="group"/);
-  assert.match(source, /className="row-open-action" onClick=\{\(\) => onSelect\(order\)\}/);
-  assert.match(source, /aria-label=\{\`فتح الطلب /);
+  assert.match(source, /className=\{`order-row .*?`\} role="group"/);
+  assert.match(source, /className="row-open-action" aria-pressed=\{batchMode/);
+  assert.match(source, /batchMode \? onToggle\?\.\(order\.id\) : onSelect\(order\)/);
+  assert.match(source, /: `فتح الطلب \$\{orderNumber\(order\)\}/);
   assert.doesNotMatch(source, /<span className="order-id-line">[^\n]*<CopyButton/);
   assert.doesNotMatch(source, /className="order-row" role="button"/);
   assert.match(source, /visible\.slice\(0, visibleLimit\)/);
   assert.match(source, /shippingOrders\.slice\(0, visibleLimit\)/);
+});
+
+test('batch codes select filtered orders and print both Rukn and carrier references', async () => {
+  const [source, theme] = await Promise.all([read('web/src/main.tsx'), read('web/src/studio-theme.css')]);
+  assert.match(source, /toggleAllBatchOrders\(visible\)/);
+  assert.match(source, /kind === 'rukn' \? orderNumber\(order\) : order\.shipmentReference/);
+  assert.match(source, /navigator\.clipboard\.writeText\(lines\.join\('\\n'\)\)/);
+  assert.match(source, /className="batch-print-label"/);
+  assert.match(source, /order\.shipmentReference &&/);
+  assert.match(theme, /@media print/);
+  assert.match(theme, /\.app-shell > :not\(\.batch-print-sheet\)/);
 });
 
 test('dashboard counts and postponed shortcut open matching order filters', async () => {

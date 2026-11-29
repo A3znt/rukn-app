@@ -156,6 +156,32 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .order-row { background: var(--rk-surface); border-color: #eee6da; }
 .order-row:hover, .order-row:focus-within { background: #fcf7ee; box-shadow: inset -3px 0 #b59561; }
 .order-customer strong { color: var(--rk-ink); font-size: 13px; }
+.batch-code-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 14px 20px; background: #f8f1e5; border-bottom: 1px solid #e5d7c2; }
+.batch-code-bar strong, .batch-code-bar small { display: block; }
+.batch-code-bar strong { color: #443528; font-size: 13px; }
+.batch-code-bar small { color: #796c5a; font-size: 11px; line-height: 1.7; }
+.batch-code-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.batch-select-row { padding-right: 56px; }
+.batch-select-row.batch-selected { background: #f6ecd9; box-shadow: inset -3px 0 #9d7641; }
+.batch-row-check { position: absolute; z-index: 2; right: 17px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; border: 1.5px solid #a59072; border-radius: 7px; background: #fffdfa; color: #fff; display: grid; place-items: center; pointer-events: none; }
+.batch-selected .batch-row-check { background: #6f5230; border-color: #6f5230; }
+.batch-print-sheet { display: none; }
+@media print {
+  @page { size: A4; margin: 12mm; }
+  html, body, #root, .app-shell { margin: 0 !important; min-height: 0 !important; background: #fff !important; }
+  .app-shell { display: block !important; }
+  .app-shell > :not(.batch-print-sheet) { display: none !important; }
+  .batch-print-sheet { display: block !important; direction: rtl; color: #201c17; font-family: 'IBM Plex Sans Arabic', Tahoma, sans-serif; }
+  .batch-print-sheet header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #8f806b; padding-bottom: 8mm; margin-bottom: 8mm; font-size: 15pt; }
+  .batch-print-sheet header span { font-size: 9pt; color: #6d6255; }
+  .batch-print-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5mm; }
+  .batch-print-label { border: 1px solid #8f806b; border-radius: 2mm; padding: 5mm; min-height: 39mm; display: grid; grid-template-columns: 1fr auto; align-content: start; gap: 1mm 3mm; break-inside: avoid; page-break-inside: avoid; }
+  .batch-print-label strong, .batch-print-label > span { grid-column: 1 / -1; }
+  .batch-print-label strong { font-size: 12pt; }
+  .batch-print-label > span { font-size: 9pt; color: #5b5045; margin-bottom: 1mm; }
+  .batch-print-label b { font-size: 14pt; line-height: 1.25; text-align: left; }
+  .batch-print-label small { font-size: 8pt; color: #6d6255; align-self: center; }
+}
 .order-customer small, .date-cell, .source, .order-location, .order-meta { color: var(--rk-muted); }
 .money-cell { color: #483825; }
 .customer-avatar { box-shadow: none; }
@@ -250,6 +276,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .metric { min-height: 139px; padding: 15px; }
   .metric > strong { font-size: 19px; }
   .order-row { padding: 16px 14px; gap: 8px; }
+  .batch-select-row { padding-right: 48px; }
+  .batch-row-check { right: 14px; }
+  .batch-code-actions { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .batch-code-actions .btn:first-child { grid-column: 1 / -1; }
   .order-customer { min-width: 0; }
   .order-customer > span:last-child { min-width: 0; }
   .order-customer strong, .order-meta { overflow-wrap: anywhere; }
