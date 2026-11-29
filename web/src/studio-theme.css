@@ -326,3 +326,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .btn:active, .bottom-tabs button:active { transform: scale(.98); }
 @media (max-width: 620px) { .finance-spotlight { grid-template-columns: 1fr; } .finance-spotlight > div { grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: 13px 15px; } .finance-spotlight svg { grid-row: span 2; } .finance-spotlight strong { grid-column: 3; grid-row: 1 / span 2; font-size: 20px; } .finance-spotlight small { grid-column: 2; } }
 @media (prefers-reduced-motion: reduce) { .finance-grid > div, .finance-spotlight > div, .wallet-metric, .wallet-entry, .agent-card, .btn, .bottom-tabs button { transition: none !important; } }
+.sticker-link { margin-block: 1rem; }
+.sticker-link-panel { margin-top: .75rem; padding: 1rem; border: 1px solid var(--line, #ded6c8); border-radius: 1rem; background: var(--surface, #fffdf8); display: grid; gap: .8rem; }
+.sticker-link-panel p { margin: 0; line-height: 1.7; }
+.sticker-link-panel small { line-height: 1.5; }
+.sticker-link-video { display: block; width: 100%; max-height: 17rem; aspect-ratio: 4 / 3; object-fit: cover; background: #272421; border-radius: .8rem; }
+.sticker-link-actions { display: flex; gap: .5rem; flex-wrap: wrap; }

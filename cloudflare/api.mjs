@@ -1,5 +1,5 @@
 import { canCorrectShipment } from '../shared/shipment-recovery.mjs';
-import { removeOrder, createOrder, darb, editPendingShipment, ensureValidCollection, env, json, listDeliveryLocations, listOrders, listWarehouseProducts, quoteOrder, readOrder, resalaReady, retryShipment, sameOrigin, shippingComponents, syncSmsDelivery, sendPostponementSms,
+import { removeOrder, createOrder, darb, editPendingShipment, ensureValidCollection, env, json, linkShipmentReference, listDeliveryLocations, listOrders, listWarehouseProducts, quoteOrder, readOrder, resalaReady, retryShipment, sameOrigin, shippingComponents, syncSmsDelivery, sendPostponementSms,
   saveSettings, sendStageSms, settings, syncOrder, updateOrder } from './core.mjs';
 import { agentSessionCookie, changeOwnAgentPassword, createAgent, getActor, listAgents, publicAgent, readAgent, resetAgentPassword, setAgentEnabled, updateAgentProfile } from './team.mjs';
 import { createAdminNotification, createManualNotifications, createRecipientNotification, listNotifications, markAllNotificationsRead, markNotificationRead, removePushSubscription, savePushSubscription, testPhonePush } from './notifications.mjs';
@@ -193,6 +193,12 @@ export default async function handler(request) {
         await requireOwnOrder(input.id);
         await syncOrder(input.id);
         return json({ ok: true, data: await syncSmsDelivery(input.id) });
+      }
+      case 'linkShipmentReference': {
+        const { data } = await requireOwnOrder(input.id);
+        const saved = await linkShipmentReference(input.id, input.reference, input.version);
+        if (saved.shipmentReference !== data.shipmentReference) await notifyAdminActivity('sticker-linked', saved, 'رُبط ملصق درب السبيل', actorLabel);
+        return json({ ok: true, data: saved });
       }
       case 'retryShipment': {
         await requireOwnOrder(input.id);

@@ -604,6 +604,35 @@ async function findStoredShipment(order) {
   return record;
 }
 
+export async function linkShipmentReference(id, rawReference, expectedVersion) {
+  const reference = String(rawReference || '').trim();
+  if (!/^\d{6,12}$/.test(reference)) throw new Error('كود ملصق درب السبيل لازم يكون أرقامًا من 6 إلى 12 خانة.');
+  const entry = await readOrder(id);
+  if (!entry || entry.data.deletedAt || entry.data.carrierDeletedAt || !entry.data.shipmentReference ||
+      !/^[a-f0-9]{24}$/i.test(entry.data.shipmentId || '')) throw new Error('هذه الطلبية ليس لديها شحنة قابلة لربط الملصق.');
+  if (entry.data.updatedAt !== expectedVersion) throw new Error('تغيّرت الطلبية. افتحها مجددًا قبل ربط الملصق.');
+  if (entry.data.shipmentReference === reference) return entry.data;
+  const duplicate = (await listOrders()).find((order) => order.id !== id && !order.deletedAt &&
+    order.shipmentReference === reference);
+  if (duplicate) throw new Error('كود الملصق مربوط بطلبية أخرى في ركن.');
+  const record = await findStoredShipment(entry.data);
+  if (!record || record._id !== entry.data.shipmentId) throw new Error('تعذر مطابقة الشحنة في درب السبيل. لم نربط الملصق.');
+  if (String(record.status || '').toLowerCase() !== 'pending') throw new Error('ربط الملصق متاح للشحنة المعلّقة في درب السبيل فقط.');
+  const latest = await readOrder(id);
+  if (!latest || latest.etag !== entry.etag) throw new Error('تغيّرت الطلبية أثناء المراجعة. افتحها مجددًا.');
+  // The current Darb web client calls updateReference with the shipment _id and the printed sticker code.
+  const changed = await darb('PATCH', `/api/local/shipments/reference/${record._id}`, { reference });
+  if (changed?._id && changed._id !== record._id) throw new Error('درب السبيل أرجع معرّف شحنة مختلفًا. راجع الشحنة قبل المتابعة.');
+  if (changed?.reference && String(changed.reference) !== reference) throw new Error('درب السبيل لم يؤكد كود الملصق. راجع الشحنة قبل المتابعة.');
+  if (!changed?.reference) {
+    const listed = await darb('GET', `/api/local/shipments/?reference=${encodeURIComponent(reference)}`);
+    const confirmed = exactShipment(listed, reference);
+    if (!confirmed || confirmed._id !== record._id) throw new Error('لم نتمكن من تأكيد ربط الملصق من درب السبيل. راجع الشحنة قبل إعادة المحاولة.');
+  }
+  return updateOrder(id, { shipmentReference: reference, previousShipmentReference: entry.data.shipmentReference,
+    shipmentId: record._id, darbStatus: 'pending' });
+}
+
 export async function editPendingShipment(id, form, expectedVersion, isAdmin) {
   const entry = await readOrder(id);
   if (!entry || entry.data.deletedAt || entry.data.status !== 'confirmed' || !entry.data.shipmentReference || entry.data.carrierDeletedAt) {
