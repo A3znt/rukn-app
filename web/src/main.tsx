@@ -184,11 +184,16 @@ function App() {
   useEffect(() => {
     if (!authenticated || !phoneSupported) return;
     let cancelled = false;
-    void navigator.serviceWorker.ready.then((registration) => registration.pushManager.getSubscription()).then((subscription) => {
+    void navigator.serviceWorker.ready.then((registration) => registration.pushManager.getSubscription()).then(async (subscription) => {
       if (cancelled) return;
-      setPhoneEnabled(Boolean(subscription) && Notification.permission === 'granted');
-      if (subscription && Notification.permission === 'granted') void api('savePushSubscription', { subscription: subscription.toJSON() }).catch(() => {});
-    }).catch(() => {});
+      if (!subscription || Notification.permission !== 'granted') { setPhoneEnabled(false); return; }
+      try {
+        await api('savePushSubscription', { subscription: subscription.toJSON() });
+        if (!cancelled) setPhoneEnabled(true);
+      } catch {
+        if (!cancelled) { setPhoneEnabled(false); setToast('تعذر ربط إشعارات هذا الهاتف. افتح الإشعارات واضغط إصلاح الربط.'); }
+      }
+    }).catch(() => { if (!cancelled) setPhoneEnabled(false); });
     return () => { cancelled = true; };
   }, [authenticated, data.actor.id, phoneSupported]);
   useEffect(() => {
@@ -288,6 +293,30 @@ function App() {
       setToast('تم إيقاف إشعارات الهاتف على هذا الجهاز.');
     } catch (error) { setToast(error instanceof Error ? error.message : 'تعذر إيقاف إشعارات الهاتف.'); }
     finally { setBusy(false); }
+  }
+  async function repairPhoneNotifications() {
+    if (!phoneSupported) { setToast('المتصفح الحالي لا يدعم إشعارات الهاتف.'); return; }
+    setBusy(true);
+    try {
+      if (Notification.permission !== 'granted') throw new Error('اسمحي بإشعارات ركن من إعدادات الهاتف والمتصفح أولًا.');
+      const registration = await navigator.serviceWorker.ready;
+      await registration.update();
+      const existing = await registration.pushManager.getSubscription();
+      if (existing) {
+        await api('removePushSubscription', { endpoint: existing.endpoint });
+        await existing.unsubscribe();
+      }
+      const key = data.vapidPublicKey.replace(/-/g, '+').replace(/_/g, '/');
+      const publicKey = Uint8Array.from(atob(key.padEnd(Math.ceil(key.length / 4) * 4, '=')), (character) => character.charCodeAt(0));
+      const subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: publicKey });
+      try { await api('savePushSubscription', { subscription: subscription.toJSON() }); }
+      catch (error) { await subscription.unsubscribe(); throw error; }
+      setPhoneEnabled(true);
+      setToast('تجدد ربط الهاتف. اضغطي اختبار بعد 15 ثانية للتأكد.');
+    } catch (error) {
+      setPhoneEnabled(false);
+      setToast(error instanceof Error ? error.message : 'تعذر إصلاح إشعارات الهاتف.');
+    } finally { setBusy(false); }
   }
   async function testPhoneNotifications() {
     setBusy(true);
@@ -556,7 +585,7 @@ function App() {
         }
       } catch { /* toast explains the error */ }
     }} busy={busy} actor={data.actor} agents={data.agents} resalaConfigured={data.resalaConfigured} />}
-    {notificationsOpen && <NotificationsPanel items={data.notifications} actor={data.actor} agents={data.agents} phoneSupported={phoneSupported} phoneEnabled={phoneEnabled} busy={busy} onClose={() => setNotificationsOpen(false)} onEnablePhone={() => void enablePhoneNotifications()} onDisablePhone={() => void disablePhoneNotifications()} onTestPhone={() => testPhoneNotifications()} onRead={(item) => void markRead(item)} onMarkAll={async () => { const items = await action(() => api<NotificationRecord[]>('markAllNotificationsRead')); const changed = new Map(items.map((item) => [item.id, item])); setData((current) => ({ ...current, notifications: current.notifications.map((item) => changed.get(item.id) || item) })); }} onSend={async (recipient, title, body) => { const result = await action(() => api<{ count: number }>('sendNotification', { recipient, title, body })); setToast(`تم إرسال الإشعار إلى ${result.count} حساب.`); }} onOpen={(item) => { void markRead(item); setNotificationsOpen(false); if (item.kind === 'daily_digest') { navigate('overview'); return; } if (item.kind.startsWith('payout_')) { navigate(data.actor.role === 'admin' ? 'team' : 'wallet'); return; } void refresh().then((latest) => { if (latest.actor.id !== data.actor.id) return; const order = latest.orders.find((row) => row.id === item.orderId); if (order) setSelected(order); else setToast('هذه الطلبية لم تعد ضمن طلباتك الحالية.'); }).catch(() => setToast('تعذر فتح الطلب. حدّث القائمة وحاول مجددًا.')); }} />}
+    {notificationsOpen && <NotificationsPanel items={data.notifications} actor={data.actor} agents={data.agents} phoneSupported={phoneSupported} phoneEnabled={phoneEnabled} busy={busy} onClose={() => setNotificationsOpen(false)} onEnablePhone={() => void enablePhoneNotifications()} onDisablePhone={() => void disablePhoneNotifications()} onRepairPhone={() => void repairPhoneNotifications()} onTestPhone={() => testPhoneNotifications()} onRead={(item) => void markRead(item)} onMarkAll={async () => { const items = await action(() => api<NotificationRecord[]>('markAllNotificationsRead')); const changed = new Map(items.map((item) => [item.id, item])); setData((current) => ({ ...current, notifications: current.notifications.map((item) => changed.get(item.id) || item) })); }} onSend={async (recipient, title, body) => { const result = await action(() => api<{ count: number }>('sendNotification', { recipient, title, body })); setToast(`تم إرسال الإشعار إلى ${result.count} حساب.`); }} onOpen={(item) => { void markRead(item); setNotificationsOpen(false); if (item.kind === 'daily_digest') { navigate('overview'); return; } if (item.kind.startsWith('payout_')) { navigate(data.actor.role === 'admin' ? 'team' : 'wallet'); return; } void refresh().then((latest) => { if (latest.actor.id !== data.actor.id) return; const order = latest.orders.find((row) => row.id === item.orderId); if (order) setSelected(order); else setToast('هذه الطلبية لم تعد ضمن طلباتك الحالية.'); }).catch(() => setToast('تعذر فتح الطلب. حدّث القائمة وحاول مجددًا.')); }} />}
     {toast && <div className="toast" role="status" aria-live="polite"><Bell size={18} /><span>{toast}</span><button onClick={() => setToast('')} aria-label="إغلاق"><X size={15} /></button></div>}
     <section className="batch-print-sheet" aria-hidden="true"><header><strong>ركن · ملصقات الطلبات</strong><span>{new Intl.DateTimeFormat('ar-LY', { dateStyle: 'short' }).format(new Date())}</span></header><div className="batch-print-grid">{batchOrders.map((order) => <article className="batch-print-label" key={order.id}><strong>{order.customer}</strong><span>{order.city}{order.area ? ` · ${order.area}` : ''}</span><b dir="ltr">{orderNumber(order)}</b><small>كود ركن</small>{order.shipmentReference && <><b dir="ltr">{order.shipmentReference}</b><small>كود درب السبيل</small></>}</article>)}</div></section>
   </div>;
