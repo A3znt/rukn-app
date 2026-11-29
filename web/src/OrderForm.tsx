@@ -5,12 +5,13 @@ import { localPhone } from '../../shared/phone.mjs';
 
 interface Location { city: string; areas: string[] }
 interface Quote { serviceId: string; deliveryFee: number; components: { label: string; amount: number }[] }
-interface Props { knownOrders?: { phone: string; additionalPhones?: string[] }[]; initial?: OrderInput; carrierEdit?: boolean; onClose: () => void; onCreate: (order: OrderInput) => void; busy: boolean; defaultServiceId: string; agents: AgentSummary[]; actor: Actor }
+interface Props { initial?: OrderInput; carrierEdit?: boolean; onClose: () => void; onCreate: (order: OrderInput) => void; busy: boolean; defaultServiceId: string; agents: AgentSummary[]; actor: Actor }
+interface CustomerPhoneSummary { count: number; delivered: number; notReceived: number; latestStatus: string; latestReason: string }
 type Catalog = { locations: Location[]; packages: Package[]; products: WarehouseProduct[] };
 let catalogCache: { value: Catalog; expiresAt: number } | null = null;
 const cachedCatalog = () => catalogCache && catalogCache.expiresAt > Date.now() ? catalogCache.value : null;
 
-export default function OrderForm({ initial, knownOrders = [], carrierEdit = false, onClose, onCreate, busy, defaultServiceId, agents, actor }: Props) {
+export default function OrderForm({ initial, carrierEdit = false, onClose, onCreate, busy, defaultServiceId, agents, actor }: Props) {
   const [form, setForm] = useState<OrderInput>(() => {
     const base: OrderInput = initial ?? { id: crypto.randomUUID(), source: 'facebook', customer: '', phone: '', additionalPhones: [], city: '', area: '', address: '', product: '', warehouseProductId: '', warehouseVariantId: '', quantity: 1, unitPrice: 0, deliveryFee: 0, paid: 0, weightKg: 0, notes: '', serviceId: defaultServiceId };
     return { ...base, phone: localPhone(base.phone), additionalPhones: base.additionalPhones?.map(localPhone), items: base.items?.length ? base.items : [{ product: base.product, quantity: base.quantity,
@@ -64,8 +65,35 @@ export default function OrderForm({ initial, knownOrders = [], carrierEdit = fal
   [form.city, form.area, form.address, form.items, form.serviceId, method]);
   const normalizedPhone = form.phone.replace(/[\s()+-]/g, '');
   const phoneValid = /^(?:0|218)(?:91|92|93|94)\d{7}$/.test(normalizedPhone);
+  const [phoneHistory, setPhoneHistory] = useState<CustomerPhoneSummary | null>(null);
+  const [phoneHistoryError, setPhoneHistoryError] = useState('');
+  useEffect(() => {
+    setPhoneHistory(null); setPhoneHistoryError('');
+    if (initial || !phoneValid) return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      void api<CustomerPhoneSummary>('customerPhoneHistory', { phone: normalizedPhone })
+        .then((result) => { if (!cancelled) setPhoneHistory(result); })
+        .catch(() => { if (!cancelled) setPhoneHistoryError('تعذر فحص سجل الرقم؛ الخادم سيفحص التكرار عند الحفظ.'); });
+    }, 350);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [normalizedPhone, phoneValid, initial]);
   const extraPhones = form.additionalPhones || [];
   const normalizedExtras = extraPhones.map((number) => number.replace(/[\s()+-]/g, '').replace(/^0/, '218'));
+  const [extraPhoneHistory, setExtraPhoneHistory] = useState<Record<string, CustomerPhoneSummary>>({});
+  const extraPhoneKey = normalizedExtras.join('|');
+  useEffect(() => {
+    setExtraPhoneHistory({});
+    if (initial) return;
+    let cancelled = false;
+    const valid = normalizedExtras.filter((number) => /^218(?:91|92|93|94)\d{7}$/.test(number));
+    const timer = window.setTimeout(() => {
+      void Promise.all(valid.map(async (number) => ({ number, summary: await api<CustomerPhoneSummary>('customerPhoneHistory', { phone: number }) })))
+        .then((results) => { if (!cancelled) setExtraPhoneHistory(Object.fromEntries(results.map(({ number, summary }) => [number, summary]))); })
+        .catch(() => { /* The server still checks duplicates on submit. */ });
+    }, 350);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [extraPhoneKey, initial]);
   const extraPhonesValid = extraPhones.every((number) => /^(?:0|218)(?:91|92|93|94)\d{7}$/.test(number.replace(/[\s()+-]/g, ''))) &&
     new Set([normalizedPhone.replace(/^0/, '218'), ...normalizedExtras]).size === extraPhones.length + 1;
   const weightValid = Number.isFinite(form.weightKg ?? 0) && (form.weightKg ?? 0) >= 0 && (form.weightKg ?? 0) <= 1000 && Number((form.weightKg ?? 0).toFixed(2)) === (form.weightKg ?? 0);
@@ -124,8 +152,8 @@ export default function OrderForm({ initial, knownOrders = [], carrierEdit = fal
       <div className="form-section-title"><span>01</span><div><strong>الزبون والمصدر</strong><small>بيانات الطلب من محادثتك</small></div></div>
       <div className="source-picker"><button type="button" aria-pressed={form.source === 'facebook'} className={form.source === 'facebook' ? 'selected' : ''} onClick={() => set('source', 'facebook')}>فيسبوك</button><button type="button" aria-pressed={form.source === 'instagram'} className={form.source === 'instagram' ? 'selected' : ''} onClick={() => set('source', 'instagram')}>إنستغرام</button></div>
       <div className="field-grid"><label className="field">اسم الزبون<input value={form.customer} maxLength={160} onChange={(e) => set('customer', e.target.value)} placeholder="الاسم الكامل" />{form.customer.trim().length === 1 && <small className="field-hint-error">أدخل اسم الزبون الكامل.</small>}</label><label className="field">رقم الهاتف<input value={form.phone} onChange={(e) => set('phone', e.target.value)} placeholder="0912345678" type="tel" inputMode="tel" autoComplete="tel" dir="ltr" aria-invalid={Boolean(form.phone.trim() && !phoneValid)} />{form.phone.trim() && !phoneValid && <small className="field-hint-error">أدخل رقمًا ليبيًا مثل 0912345678 أو +218912345678</small>}</label></div>
-      {phoneValid && !initial && <small className="field-hint" role="status">{knownOrders.some(order => [order.phone, ...(order.additionalPhones || [])].includes(normalizedPhone.replace(/^0/, '218'))) ? 'سبق تسجيل طلب بهذا الرقم ضمن طلباتك' : 'رقم جديد ضمن طلباتك'}</small>}
-      <div className="extra-phones"><div className="extra-phones-head"><strong>أرقام إضافية للزبون</strong><button type="button" className="btn ghost" disabled={extraPhones.length >= 4} onClick={() => set('additionalPhones', [...extraPhones, ''])}><Plus size={15} /> إضافة رقم</button></div><small>ستظهر كلها لدرّب السبيل كجهات اتصال. رسالة التأكيد تُرسل للرقم الأساسي فقط.</small>{extraPhones.map((number, index) => <div className="extra-phone-row" key={index}><input aria-label={`الرقم الإضافي ${index + 1}`} type="tel" inputMode="tel" dir="ltr" value={number} onChange={(e) => set('additionalPhones', extraPhones.map((old, offset) => offset === index ? e.target.value : old))} placeholder="0912345678" /><button type="button" className="btn ghost" aria-label={`حذف الرقم الإضافي ${index + 1}`} onClick={() => set('additionalPhones', extraPhones.filter((_, offset) => offset !== index))}><Trash2 size={16} /></button></div>)}{extraPhones.length > 0 && !extraPhonesValid && <small className="field-hint-error" role="alert">تأكد من صحة الأرقام الإضافية وعدم تكرارها.</small>}</div>
+      {phoneValid && !initial && <div className={phoneHistory?.count ? 'customer-repeat-warning' : 'field-hint'} role="status">{phoneHistoryError || !phoneHistory ? phoneHistoryError || 'جارٍ فحص سجل هذا الرقم…' : phoneHistory.count ? `تنبيه: لهذا الرقم ${phoneHistory.count} طلب سابق، منها ${phoneHistory.delivered} مستلم و${phoneHistory.notReceived} لم يستلم.${phoneHistory.latestReason ? ` آخر سبب: ${phoneHistory.latestReason}` : ''} الطلب الجديد مسموح إذا كان مختلفًا؛ النسخة المطابقة لطلب مفتوح تُمنع.` : 'لا توجد طلبات سابقة بهذا الرقم.'}</div>}
+      <div className="extra-phones"><div className="extra-phones-head"><strong>أرقام إضافية للزبون</strong><button type="button" className="btn ghost" disabled={extraPhones.length >= 4} onClick={() => set('additionalPhones', [...extraPhones, ''])}><Plus size={15} /> إضافة رقم</button></div><small>ستظهر كلها لدرّب السبيل كجهات اتصال. رسالة التأكيد تُرسل للرقم الأساسي فقط.</small>{extraPhones.map((number, index) => <div className="extra-phone-row" key={index}><input aria-label={`الرقم الإضافي ${index + 1}`} type="tel" inputMode="tel" dir="ltr" value={number} onChange={(e) => set('additionalPhones', extraPhones.map((old, offset) => offset === index ? e.target.value : old))} placeholder="0912345678" /><button type="button" className="btn ghost" aria-label={`حذف الرقم الإضافي ${index + 1}`} onClick={() => set('additionalPhones', extraPhones.filter((_, offset) => offset !== index))}><Trash2 size={16} /></button>{extraPhoneHistory[normalizedExtras[index]]?.count > 0 && <small className="customer-repeat-warning" role="status">هذا الرقم الإضافي له {extraPhoneHistory[normalizedExtras[index]].count} طلب سابق.</small>}</div>)}{extraPhones.length > 0 && !extraPhonesValid && <small className="field-hint-error" role="alert">تأكد من صحة الأرقام الإضافية وعدم تكرارها.</small>}</div>
       {!initial && actor.role === 'admin' && <label className="field">المندوبة<select value={form.agentId || ''} onChange={(e) => set('agentId', e.target.value)}><option value="">بدون مندوبة</option>{agents.filter((a) => a.enabled).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>}
       <div className="form-section-title"><span>02</span><div><strong>العنوان من درب السبيل</strong><small>اختر مدينة ثم منطقة من القائمة المعتمدة</small></div></div>
       <div className="field-grid"><label className="field">المدينة<select value={form.city} disabled={loading} onChange={(e) => { setForm((old) => ({ ...old, city: e.target.value, area: '' })); setAreaQuery(''); }}><option value="">اختر المدينة</option>{locations.map((item) => <option key={item.city} value={item.city}>{item.city}</option>)}</select></label><label className="field">المنطقة{selectedLocation && selectedLocation.areas.length > 12 && <input type="search" value={areaQuery} onChange={(e) => { setAreaQuery(e.target.value); set('area', ''); }} placeholder="ابحث عن المنطقة" />}<select value={form.area} disabled={!form.city || loading} onChange={(e) => set('area', e.target.value)}><option value="">اختر المنطقة</option>{selectedLocation?.areas.filter((area) => area.includes(areaQuery.trim())).map((area) => <option key={area} value={area}>{area}</option>)}</select></label></div>

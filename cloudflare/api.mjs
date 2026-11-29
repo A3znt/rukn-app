@@ -7,6 +7,7 @@ import { dailyReviewedIds, reviewShipment, tripoliClock } from './daily-review.m
 import { migrateOrderCodes } from './order-codes.mjs';
 import { cancelPayout, completePayout, getPayoutProfile, listPayoutRequests, openPayoutForOrder, requestPayout, savePayoutProfile } from './payouts.mjs';
 import { commissionSummary, financeSummary } from './finance.mjs';
+import { customerHistoryRows, customerPhoneSummary } from './customer-history.mjs';
 
 async function notifyAdminActivity(key, order, title, actorName) {
   try {
@@ -96,6 +97,11 @@ export default async function handler(request) {
       case 'trash':
         requireAdmin();
         return json({ ok: true, data: (await listOrders()).filter(o => o.deletedAt) });
+      case 'customerPhoneHistory':
+        return json({ ok: true, data: customerPhoneSummary(await listOrders(), input.phone) });
+      case 'customerHistory':
+        requireAdmin();
+        return json({ ok: true, data: customerHistoryRows(await listOrders()) });
       case 'deleteOrder':
         requireAdmin();
         {
@@ -181,6 +187,12 @@ export default async function handler(request) {
           if (!Number.isFinite(paid) || paid < 0 || paid > 10000000) throw new Error('المبلغ غير صحيح.');
           ensureValidCollection(paid, Number(entry.data.unitPrice || 0), Number(entry.data.quantity || 0), Number(entry.data.deliveryFee || 0), entry.data.items);
           patch.paid = paid;
+        }
+        if (input.manualCancellationReason !== undefined) {
+          if (!['cancelled', 'returned', 'delivery_failed'].includes(entry.data.status)) throw new Error('سبب الإلغاء أو التعذر يُسجل للطلبات الملغية أو الراجعة فقط.');
+          const reason = String(input.manualCancellationReason || '').trim();
+          if (reason.length > 280) throw new Error('سبب الإلغاء طويل جدًا.');
+          patch.manualCancellationReason = reason;
         }
         if (input.status !== undefined) throw new Error('حالة الشحنة تأتي من درب السبيل. حدّث حالة الشحنة.');
         const saved = await updateOrder(input.id, patch);

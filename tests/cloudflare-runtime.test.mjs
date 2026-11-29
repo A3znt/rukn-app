@@ -469,10 +469,10 @@ test('a confirmed agent order alerts the admin once with its carrier code', asyn
         city: 'طرابلس', area: 'عين زارة', address: 'شارع 1', product: 'طاولة كومبو',
         quantity: 1, unitPrice: 350, deliveryFee: 15, paid: 0, notes: '', source: 'facebook',
         warehouseProductId: productId, warehouseVariantId: variantId };
-      const create = async () => {
+      const create = async (draft = order) => {
         const response = await ordersApi(new Request('https://rukn.example/api/orders', { method: 'POST',
           headers: { Cookie: cookie, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'createOrder', order }) }));
+          body: JSON.stringify({ action: 'createOrder', order: draft }) }));
         return response.json();
       };
       const first = await create();
@@ -481,6 +481,10 @@ test('a confirmed agent order alerts the admin once with its carrier code', asyn
       assert.deepEqual(contacts.map((item) => item.phone), ['+218912345678', '+218923456789']);
       assert.equal(shipmentBody.contacts.length, 2);
       assert.match(shipmentBody.notes, /الوزن التقريبي: 2\.5 كجم/);
+      const duplicate = await create({ ...order, id: '22222222-2222-4222-8222-222222222222' });
+      assert.equal(duplicate.ok, false);
+      assert.match(duplicate.error, /مطابقة لطلب مفتوح/);
+      assert.equal(contacts.length, 2);
       assert.equal((await create()).ok, true);
       const alerts = await listNotifications('admin');
       assert.equal(alerts.length, 1);

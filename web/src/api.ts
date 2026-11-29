@@ -11,7 +11,7 @@ export interface Order {
   variantAttributes?: { key: string; value: string }[];
   notes: string; serviceId: string; status: OrderStatus; shipmentReference: string;
   darbStatus: string; shippingPrice: unknown; shippingError: string; readyToRetry?: boolean;
-  carrierReason?: string;
+  carrierReason?: string; manualCancellationReason?: string;
   confirmationSms: SmsStatus; onWaySms: SmsStatus; postponementSms?: SmsStatus;
   confirmationSmsCost?: number; onWaySmsCost?: number; postponementSmsCost?: number;
   confirmationSmsError?: string; onWaySmsError?: string; postponementSmsError?: string; postponementSmsReason?: string;

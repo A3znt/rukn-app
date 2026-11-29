@@ -3,6 +3,7 @@ import { confirmationFields } from '../shared/confirmation.mjs';
 import { createHmac, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
 import { binding, ordersStore as getCloudflareStore } from './runtime.mjs';
 import { carrierEvent, createAdminNotification, createCarrierNotification, createRecipientNotification } from './notifications.mjs';
+import { recentDuplicate } from './customer-history.mjs';
 import { allocateOrderCode } from './order-codes.mjs';
 
 const DARB_BASE = 'https://v2.sabil.ly';
@@ -317,6 +318,8 @@ export async function createOrder(input, assignedAgent = null, creator = null) {
   if (existing) return existing.data;
   const { clean, service, estimate, deliveryFee } = await quoteOrder(input);
   ensureValidCollection(clean.paid, clean.unitPrice, clean.quantity, deliveryFee, clean.items);
+  const duplicate = recentDuplicate(await listOrders(), { ...clean, id });
+  if (duplicate) throw new Error(`هذه الطلبية مطابقة لطلب مفتوح أو حديث (${duplicate.orderNumber || 'بدون رقم'}). افتح الطلب السابق بدل تسجيل نسخة ثانية.`);
   clean.deliveryFee = deliveryFee;
   const config = await settings();
   const orderNumber = await allocateOrderCode(creator);
