@@ -310,3 +310,19 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .hero, .page-title, .metric-grid, .dashboard-grid, .list-panel, .drawer, .confirm-card, .wallet-page { animation: none !important; }
   .hero-summary button svg, .metric, .order-row, .bottom-tabs button { transition: none !important; }
 }
+
+/* Finance: show delivered amounts separately from open orders. */
+.finance-spotlight { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 15px; }
+.finance-spotlight > div { display: grid; align-content: start; gap: 7px; min-width: 0; padding: 18px; border: 1px solid #e5d8c3; border-radius: 15px; background: #f4ecdd; }
+.finance-spotlight svg { color: #906b39; }
+.finance-spotlight span { color: #63523b; font-size: 12px; font-weight: 700; }
+.finance-spotlight strong { color: var(--rk-ink); font-size: clamp(20px, 2.5vw, 28px); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.finance-spotlight small { color: #86755d; font-size: 11px; line-height: 1.55; }
+.finance-attention { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border: 1px solid #e8c4aa; border-radius: 11px; background: #fff4e9; color: #81513d !important; }
+.finance-attention svg { flex: none; margin-top: 1px; }
+.wallet-reconcile { padding: 10px 12px; border: 1px solid #e8c4aa; border-radius: 11px; background: #fff4e9; color: #81513d; }
+.finance-grid > div, .finance-spotlight > div, .wallet-metric, .wallet-entry, .agent-card { transition: transform .22s cubic-bezier(.2,.75,.2,1), box-shadow .22s ease, border-color .22s ease; }
+@media (hover: hover) { .finance-grid > div:hover, .finance-spotlight > div:hover, .wallet-metric:hover, .wallet-entry:hover, .agent-card:hover { transform: translateY(-2px); border-color: #d3b88c; box-shadow: 0 12px 24px #4e392015; } }
+.btn:active, .bottom-tabs button:active { transform: scale(.98); }
+@media (max-width: 620px) { .finance-spotlight { grid-template-columns: 1fr; } .finance-spotlight > div { grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: 13px 15px; } .finance-spotlight svg { grid-row: span 2; } .finance-spotlight strong { grid-column: 3; grid-row: 1 / span 2; font-size: 20px; } .finance-spotlight small { grid-column: 2; } }
+@media (prefers-reduced-motion: reduce) { .finance-grid > div, .finance-spotlight > div, .wallet-metric, .wallet-entry, .agent-card, .btn, .bottom-tabs button { transition: none !important; } }

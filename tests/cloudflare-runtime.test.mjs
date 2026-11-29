@@ -8,8 +8,30 @@ test('Darb processing remains separate from out for delivery', () => {
 });
 import { generateKeyPairSync, scryptSync } from 'node:crypto';
 import { binding, ordersStore, withContext } from '../cloudflare/runtime.mjs';
-import { adminPasswordValid, editPendingShipment, ensureValidCollection, isAuthenticated, listWarehouseProducts, productSubtotal, quoteOrder, removeOrder, resalaDeliveryStatus, sameOrigin, sendStageSms, sessionCookie, shippingComponents, shippingFeeFromEstimate, syncOrder, syncSmsDelivery, validateOrder, warehouseSelection } from '../cloudflare/core.mjs';
+import { adminPasswordValid, editPendingShipment, ensureValidCollection, isAuthenticated, listWarehouseProducts, productSubtotal, quoteOrder, removeOrder, resalaDeliveryStatus, sameOrigin, sendStageSms, sessionCookie, shippingComponents, shippingFeeFromEstimate, syncOrder, syncSmsDelivery, updateOrder, validateOrder, warehouseSelection } from '../cloudflare/core.mjs';
 import { cancelPayout, completePayout, eligibleCommissions, getPayoutProfile, listPayoutRequests, requestPayout, savePayoutProfile, validatePayoutProfile } from '../cloudflare/payouts.mjs';
+import { commissionSummary, financeSummary } from '../cloudflare/finance.mjs';
+
+test('finance separates delivered and open balances and excludes reversed orders', () => {
+  const rows = [
+    { status: 'delivered', unitPrice: 350, quantity: 1, deliveryFee: 20, paid: 100, commissionAmount: 15, commissionEarnedAt: '2026-11-28', commissionPaidAt: '' },
+    { status: 'processing', unitPrice: 350, quantity: 1, deliveryFee: 25, paid: 0, commissionAmount: 15, commissionEarnedAt: '2026-11-27', commissionPaidAt: '' },
+    { status: 'returned', unitPrice: 350, quantity: 1, deliveryFee: 20, paid: 30, commissionAmount: 15, commissionEarnedAt: '2026-11-26', commissionPaidAt: '2026-11-27' },
+  ];
+  const finance = financeSummary(rows);
+  assert.deepEqual([finance.deliveredOrders, finance.pendingOrders, finance.deliveredOutstanding, finance.pendingOutstanding, finance.returnedCollected], [1, 1, 270, 375, 30]);
+  const commission = commissionSummary(rows);
+  assert.deepEqual([commission.earned, commission.paid, commission.due, commission.paidThenReturned], [15, 15, 15, 15]);
+});
+
+test('a commission cannot be paid after delivery status changes', async () => {
+  await withContext({ DB: fakeD1() }, async () => {
+    const id = '99999999-9999-4999-8999-999999999999';
+    await ordersStore().setJSON(`orders/${id}`, { id, status: 'postponed', commissionAmount: 15, commissionEarnedAt: '2026-11-27', commissionPaidAt: '' });
+    await assert.rejects(updateOrder(id, { commissionPaidAt: '2026-11-28' }), /قبل تسليم/);
+    assert.equal((await ordersStore().get(`orders/${id}`)).commissionPaidAt, '');
+  });
+});
 
 test('agent payout uses only delivered unpaid commissions and records a manual transfer once', async () => {
   const agentId = '55555555-5555-4555-8555-555555555555';

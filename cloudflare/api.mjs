@@ -1,34 +1,12 @@
 import { canCorrectShipment } from '../shared/shipment-recovery.mjs';
-import { removeOrder, createOrder, darb, editPendingShipment, ensureValidCollection, env, json, listDeliveryLocations, listOrders, listWarehouseProducts, productSubtotal, quoteOrder, readOrder, resalaReady, retryShipment, sameOrigin, shippingComponents, syncSmsDelivery, sendPostponementSms,
+import { removeOrder, createOrder, darb, editPendingShipment, ensureValidCollection, env, json, listDeliveryLocations, listOrders, listWarehouseProducts, quoteOrder, readOrder, resalaReady, retryShipment, sameOrigin, shippingComponents, syncSmsDelivery, sendPostponementSms,
   saveSettings, sendStageSms, settings, syncOrder, updateOrder } from './core.mjs';
 import { agentSessionCookie, changeOwnAgentPassword, createAgent, getActor, listAgents, publicAgent, readAgent, resetAgentPassword, setAgentEnabled, updateAgentProfile } from './team.mjs';
 import { createAdminNotification, createManualNotifications, createRecipientNotification, listNotifications, markAllNotificationsRead, markNotificationRead, removePushSubscription, savePushSubscription, testPhonePush } from './notifications.mjs';
 import { dailyReviewedIds, reviewShipment, tripoliClock } from './daily-review.mjs';
 import { migrateOrderCodes } from './order-codes.mjs';
 import { cancelPayout, completePayout, getPayoutProfile, listPayoutRequests, openPayoutForOrder, requestPayout, savePayoutProfile } from './payouts.mjs';
-
-function commissionSummary(orders) {
-  const earned = orders.reduce((sum, order) => sum + (order.status === 'delivered' && order.commissionEarnedAt ? Number(order.commissionAmount || 0) : 0), 0);
-  const paid = orders.reduce((sum, order) => sum + (order.commissionPaidAt ? Number(order.commissionAmount || 0) : 0), 0);
-  const counted = orders.filter(order => !order.deletedAt && order.status !== 'cancelled');
-  const due = orders.reduce((sum, order) => sum + (order.status === 'delivered' && order.commissionEarnedAt && !order.commissionPaidAt ? Number(order.commissionAmount || 0) : 0), 0);
-  return { assigned: counted.length, delivered: counted.filter((order) => order.status === 'delivered').length,
-    earned, paid, due, paidThenReturned: orders.reduce((sum, order) => sum + (order.commissionPaidAt && order.status !== 'delivered' ? Number(order.commissionAmount || 0) : 0), 0) };
-}
-
-function financeSummary(orders) {
-  const active = orders.filter((order) => !order.deletedAt && !['cancelled', 'returned'].includes(order.status));
-  const delivered = active.filter((order) => order.status === 'delivered');
-  const total = (order) => productSubtotal(order) + Number(order.deliveryFee || 0);
-  return { activeOrders: active.length, deliveredOrders: delivered.length,
-    activeGross: active.reduce((sum, order) => sum + total(order), 0),
-    deliveredGross: delivered.reduce((sum, order) => sum + total(order), 0),
-    collected: active.reduce((sum, order) => sum + Number(order.paid || 0), 0),
-    outstanding: active.reduce((sum, order) => sum + Math.max(0, total(order) - Number(order.paid || 0)), 0),
-    deliveryCharged: active.reduce((sum, order) => sum + Number(order.deliveryFee || 0), 0),
-    smsCost: orders.reduce((sum, order) => sum + Number(order.confirmationSmsCost || 0) + Number(order.onWaySmsCost || 0) + Number(order.postponementSmsCost || 0), 0),
-    returnedCollected: orders.filter((order) => ['cancelled', 'returned'].includes(order.status)).reduce((sum, order) => sum + Number(order.paid || 0), 0) };
-}
+import { commissionSummary, financeSummary } from './finance.mjs';
 
 async function notifyAdminActivity(key, order, title, actorName) {
   try {
@@ -277,7 +255,7 @@ export default async function handler(request) {
       case 'payCommission': {
         requireAdmin();
         const entry = await requireOwnOrder(input.id);
-        if (!entry.data.commissionEarnedAt || !entry.data.agentId) throw new Error('العمولة لا تُستحق إلا بعد التسليم.');
+        if (entry.data.status !== 'delivered' || !entry.data.commissionEarnedAt || !entry.data.agentId) throw new Error('العمولة لا تُستحق إلا بعد التسليم.');
         if (entry.data.commissionPaidAt) throw new Error('هذه العمولة مسجلة كمدفوعة بالفعل.');
         if (await openPayoutForOrder(input.id)) throw new Error('هذه العمولة ضمن طلب سحب قائم. أكمل طلب السحب من المالية.');
         const saved = await updateOrder(input.id, { commissionPaidAt: new Date().toISOString() });
@@ -291,18 +269,21 @@ export default async function handler(request) {
         requireAdmin();
         const agent = await readAgent(input.agentId);
         if (!agent) throw new Error('حساب المندوبة غير موجود.');
-        const unpaid = (await listOrders()).filter((order) => order.agentId === agent.id && order.commissionEarnedAt && !order.commissionPaidAt);
+        const unpaid = (await listOrders()).filter((order) => !order.deletedAt && order.agentId === agent.id && order.status === 'delivered' && order.commissionEarnedAt && !order.commissionPaidAt);
         if (!unpaid.length) throw new Error('لا توجد عمولات مستحقة للصرف.');
         if ((await listPayoutRequests(agent.id)).some((request) => ['pending', 'processing'].includes(request.status)))
           throw new Error('توجد طلبات سحب قيد المراجعة. أكملها من المالية أولًا.');
         let count = 0;
         let amount = 0;
         for (const order of unpaid) {
+          const latest = (await readOrder(order.id))?.data;
+          if (!latest || latest.deletedAt || latest.status !== 'delivered' || latest.commissionPaidAt || !latest.commissionEarnedAt) continue;
           const saved = await updateOrder(order.id, { commissionPaidAt: new Date().toISOString() });
           await notifyAdminActivity('commission', saved, 'صُرفت عمولة الطلب', actorLabel);
           count += 1;
           amount += Number(order.commissionAmount || 0);
         }
+        if (!count) throw new Error('تغيرت حالة الطلبات قبل الصرف. حدّث الصفحة وراجع المستحقات.');
         await notifyAgentSafe(agent.id, `commission-bulk:${new Date().toISOString()}`, { kind: 'payout_paid',
           title: 'صُرفت عمولاتك', body: `${amount} د.ل عن ${count} طلبية مسلّمة. راجعي محفظتك للتفاصيل.` });
         return json({ ok: true, data: { count, amount } });

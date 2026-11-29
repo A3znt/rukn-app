@@ -138,6 +138,9 @@ export async function updateOrder(id, change, expectedEtag) {
       throw new Error('لا يمكن نقل الطلب بعد استحقاق العمولة.');
     }
     if (change.commissionPaidAt && entry.data.commissionPaidAt) throw new Error('هذه العمولة مسجلة كمدفوعة بالفعل.');
+    if (change.commissionPaidAt && (entry.data.deletedAt || entry.data.status !== 'delivered' || !entry.data.commissionEarnedAt)) {
+      throw new Error('لا يمكن صرف العمولة قبل تسليم طلب نشط.');
+    }
     if (change.status === 'creating' && entry.data.status !== 'attention') throw new Error('الطلب قيد المعالجة بالفعل.');
     const now = new Date().toISOString();
     const next = { ...entry.data, ...change, updatedAt: now };

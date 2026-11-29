@@ -10,7 +10,7 @@ const date = (value: string) => {
   const parsed = Date.parse(value);
   return Number.isFinite(parsed) ? new Intl.DateTimeFormat('ar-LY', { day: 'numeric', month: 'short', year: 'numeric' }).format(parsed) : '—';
 };
-const kind = (entry: WalletEntry): Exclude<Filter, 'all'> => entry.commissionPaidAt ? 'paid' : entry.commissionEarnedAt ? 'due' : 'pending';
+const kind = (entry: WalletEntry): Exclude<Filter, 'all'> => entry.commissionPaidAt ? 'paid' : entry.status === 'delivered' && !entry.deletedAt && entry.commissionEarnedAt ? 'due' : 'pending';
 
 export default function WalletPage({ entries, summary, orders, refreshing, onRefresh, onOpenOrder, profile, requests, busy, onSaveProfile, onRequestPayout, onCancelPayout }: Props) {
   const [filter, setFilter] = useState<Filter>('all');
@@ -55,6 +55,6 @@ export default function WalletPage({ entries, summary, orders, refreshing, onRef
         const order = orders.find(item => item.id === entry.orderId);
         return <article className="wallet-entry" key={entry.orderId}><span className={`wallet-entry-icon ${state}`}>{state === 'paid' ? <Check size={19} /> : state === 'due' ? <CreditCard size={19} /> : <Clock3 size={19} />}</span><div className="wallet-entry-main"><div className="wallet-entry-heading"><strong>{entry.customer}</strong><span className={`wallet-entry-state ${state}`}>{state === 'paid' ? 'مصروفة' : state === 'due' ? 'مستحقة' : 'بانتظار التسليم'}</span></div><p>{entry.product}{entry.deletedAt ? ' · سجل مؤرشف' : ''}</p><div className="wallet-entry-meta"><span>طلب <b dir="ltr">{number}</b></span><CopyButton value={number} label="رقم الطلب" compact /><span>{state === 'paid' ? `صُرفت ${date(entry.commissionPaidAt)}` : state === 'due' ? `استحقت ${date(entry.commissionEarnedAt)}` : `سُجّل ${date(entry.createdAt)}`}</span></div></div><div className="wallet-entry-amount"><strong>{money(entry.commissionEarnedAt ? entry.commissionAmount || 15 : 15)}</strong><small>{state === 'pending' ? 'متوقعة' : 'عمولة الطلب'}</small>{order && <button type="button" onClick={() => onOpenOrder(order)} aria-label={`عرض الطلب ${number}`}>التفاصيل <ArrowLeft size={14} /></button>}</div></article>;
       }) : <div className="wallet-empty"><span><Wallet size={28} /></span><h3>{query ? 'لا توجد نتائج' : filter === 'all' ? 'محفظتك جاهزة' : 'لا توجد عمولات في هذا القسم'}</h3><p>{query ? 'جرّب اسمًا أو رقم طلب آخر.' : 'ستظهر العمولات هنا مع تقدم طلباتك.'}</p></div>}</div>
-    </section><p className="wallet-note"><ArrowUpLeft size={16} /> «مصروفة» تعني أن المدير سجّل صرف العمولة في ركن. المحفظة تعرض السجل، ولا تنفّذ تحويلًا ماليًا.</p>
+    </section>{Boolean(summary.paidThenReturned) && <p className="wallet-note wallet-reconcile"><ArrowUpLeft size={16} /> {money(summary.paidThenReturned || 0)} صُرفت لطلبات تغيّرت حالتها بعد الصرف. راجعي التسوية مع المدير.</p>}<p className="wallet-note"><ArrowUpLeft size={16} /> «مصروفة» تعني أن المدير سجّل صرف العمولة في ركن. المحفظة تعرض السجل، ولا تنفّذ تحويلًا ماليًا.</p>
   </div>;
 }
