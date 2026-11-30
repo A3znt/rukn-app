@@ -473,15 +473,20 @@ export async function sendPostponementSms(id, event, { force = false } = {}) {
   const templateId = env('RESALA_POSTPONED_TEMPLATE_ID');
   if (!env('RESALA_API_KEY') || !templateId) return updateOrder(id, { postponementSms: 'needs_key' });
   const code = order.orderNumber || orderNumberFromId(id);
-  if ([code, event.reason, order.shipmentReference].some((value, index) => [...String(value)].length > (index === 1 ? 200 : 20))) {
-    return updateOrder(id, { postponementSms: 'failed', postponementSmsError: 'بيانات التأجيل أطول من حد قالب رِسالة.' });
-  }
   let record;
-  try { record = { phone: phone(order.phone), $1: code, $2: event.reason, $3: order.shipmentReference }; }
+  try {
+    const recipientPhone = phone(order.phone);
+    const reason = String(event.reason).trim().replace(/\s+/g, ' ');
+    const messageDetails = `${reason}، رقم المستلم: 0${recipientPhone.slice(3)}`;
+    if ([code, messageDetails, order.shipmentReference].some((value, index) => [...String(value)].length > (index === 1 ? 200 : 20))) {
+      return updateOrder(id, { postponementSms: 'failed', postponementSmsError: 'بيانات التأجيل أطول من حد قالب رِسالة.' });
+    }
+    record = { phone: recipientPhone, $1: code, $2: messageDetails, $3: order.shipmentReference };
+  }
   catch (error) { return updateOrder(id, { postponementSms: 'failed', postponementSmsError: error.message }); }
   const startedAt = new Date().toISOString();
   const marked = await ordersStore().setJSON(orderKey(id), { ...order, postponementSms: 'sending',
-    postponementSmsSignature: signature, postponementSmsReason: event.reason,
+    postponementSmsSignature: signature, postponementSmsReason: record.$2,
     postponementSmsStartedAt: startedAt, updatedAt: startedAt }, { onlyIfMatch: entry.etag });
   if (!marked.modified) return (await readOrder(id))?.data;
   const uncertain = async () => {

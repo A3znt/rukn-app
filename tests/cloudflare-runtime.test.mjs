@@ -931,7 +931,7 @@ test('postponement reason is sent once and a changed reason creates one new cust
       await syncOrder(id);
       await syncOrder(id);
       assert.equal(messages.length, 1);
-      assert.deepEqual(messages[0].records[0], { phone: '218912345678', $1: 'MO001', $2: reason, $3: '1234567' });
+      assert.deepEqual(messages[0].records[0], { phone: '218912345678', $1: 'MO001', $2: 'طلب الزبون التأجيل، رقم المستلم: 0912345678', $3: '1234567' });
       assert.equal((await ordersStore().get(`orders/${id}`)).postponementSms, 'sent');
       assert.equal((await listNotifications(muna)).filter((item) => item.kind === 'postponed').length, 1);
       assert.equal((await listNotifications(saja)).length, 0);
@@ -939,7 +939,7 @@ test('postponement reason is sent once and a changed reason creates one new cust
       await syncOrder(id);
       await syncOrder(id);
       assert.equal(messages.length, 2);
-      assert.equal(messages[1].records[0].$2, reason);
+      assert.equal(messages[1].records[0].$2, 'الزبون خارج المدينة، رقم المستلم: 0912345678');
     });
   } finally { globalThis.fetch = previousFetch; }
 });
