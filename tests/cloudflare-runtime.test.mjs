@@ -8,7 +8,7 @@ test('Darb processing remains separate from out for delivery', () => {
 });
 import { generateKeyPairSync, scryptSync } from 'node:crypto';
 import { binding, ordersStore, withContext } from '../cloudflare/runtime.mjs';
-import { adminPasswordValid, darb, editPendingShipment, ensureValidCollection, isAuthenticated, listWarehouseProducts, productSubtotal, quoteOrder, removeOrder, resalaDeliveryStatus, sameOrigin, sendStageSms, sessionCookie, shippingComponents, shippingFeeFromEstimate, syncOrder, syncSmsDelivery, updateOrder, validateOrder, warehouseSelection } from '../cloudflare/core.mjs';
+import { adminPasswordValid, darb, editPendingShipment, ensureValidCollection, isAuthenticated, listWarehouseProducts, productSubtotal, quoteOrder, removeOrder, resalaDeliveryStatus, retryShipment, sameOrigin, sendStageSms, sessionCookie, shippingComponents, shippingFeeFromEstimate, syncOrder, syncSmsDelivery, updateOrder, validateOrder, warehouseSelection } from '../cloudflare/core.mjs';
 import { localPhone } from '../shared/phone.mjs';
 
 test('Libyan phone numbers display locally without changing the API format', () => {
@@ -66,6 +66,57 @@ test('finance separates delivered and open balances and excludes reversed orders
   assert.deepEqual([finance.deliveredOrders, finance.pendingOrders, finance.deliveredOutstanding, finance.pendingOutstanding, finance.returnedCollected], [1, 1, 270, 375, 30]);
   const commission = commissionSummary(rows);
   assert.deepEqual([commission.earned, commission.paid, commission.due, commission.paidThenReturned], [15, 15, 15, 15]);
+});
+
+test('a corrected shipment is resent under the same order and counted once', async () => {
+  const previousFetch = globalThis.fetch;
+  const id = 'abababab-abab-4bab-8bab-abababababab';
+  const productId = 'aaaaaaaaaaaaaaaaaaaaaaaa';
+  const variantId = 'bbbbbbbbbbbbbbbbbbbbbbbb';
+  let shipmentPosts = 0;
+  let submitted;
+  globalThis.fetch = async (url, options = {}) => {
+    const path = new URL(url).pathname;
+    if (path === '/api/local/branches/public') return Response.json({ status: true, data: { results: [{ countryCode: 'lby', city: 'طرابلس', area: 'عين زارة' }] } });
+    if (path === `/api/warehouse/products/${productId}`) return Response.json({ status: true, data: { results: [{ _id: productId, productName: 'طاولة كومبو', salePrice: 425, isPublished: true, variants: [{ _id: variantId, sku: 'COMBO-1', width: 10, height: 10, length: 10 }] }] } });
+    if (path === '/api/local/shipments/calculate/shipping/') return Response.json({ status: true, data: { invoices: [{ items: [{ type: 'shipping', currency: 'lyd', amount: 20 }] }] } });
+    if (path === '/api/local/shipments/' && options.method === 'POST') {
+      shipmentPosts += 1;
+      submitted = JSON.parse(options.body);
+      return Response.json({ status: true, data: { _id: 'cccccccccccccccccccccccc', reference: '7654321', status: 'pending' } });
+    }
+    throw new Error(`Unexpected Darb request ${options.method} ${path}`);
+  };
+  try {
+    await withContext({ DB: fakeD1(), DARB_API_KEY: 'fixture', DARB_ACCOUNT_ID: 'fixture' }, async () => {
+      await ordersStore().setJSON('settings/default', { serviceId: 'service-1', autoMessages: false });
+      await ordersStore().setJSON(`orders/${id}`, { id, orderNumber: 'MO001', customer: 'زبون', phone: '218912345678',
+        additionalPhones: [], city: 'طرابلس', area: 'عين زارة', address: 'عنوان قديم', product: 'اسم قديم',
+        warehouseProductId: productId, warehouseVariantId: variantId, quantity: 1, unitPrice: 425,
+        items: [{ product: 'اسم قديم', warehouseProductId: productId, warehouseVariantId: variantId, quantity: 1, unitPrice: 425 }],
+        contactId: 'contact-1', contactIds: ['contact-1'], serviceId: 'service-1', notes: '', source: 'facebook',
+        paid: 0, deliveryFee: 0, status: 'attention', shippingError: 'تعذر تسجيل المستلم: خطأ مؤقت',
+        shipmentReference: '', agentId: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', commissionAmount: 0,
+        commissionEarnedAt: '', commissionPaidAt: '', createdAt: '2026-11-29T00:00:00Z' });
+      const resent = await retryShipment(id, { address: 'عنوان جديد' });
+      assert.equal(shipmentPosts, 1);
+      assert.equal(submitted.to.address, 'عنوان جديد');
+      assert.equal(submitted.products[0].title, 'طاولة كومبو - COMBO-1');
+      assert.equal(resent.items[0].product, submitted.products[0].title);
+      assert.equal(resent.address, submitted.to.address);
+      assert.equal(resent.shipmentResendCount, 1);
+      assert.equal(resent.shipmentReference, '7654321');
+      assert.equal((await ordersStore().list({ prefix: 'orders/' })).blobs.length, 1);
+      assert.deepEqual([financeSummary([resent]).activeOrders, financeSummary([resent]).resentShipments], [1, 1]);
+      assert.equal(commissionSummary([resent]).due, 0);
+      await assert.rejects(retryShipment(id), /غير متاح/);
+      assert.equal(shipmentPosts, 1);
+      const delivered = await updateOrder(id, { status: 'delivered' });
+      assert.equal(commissionSummary([delivered]).due, 15);
+      assert.equal(financeSummary([delivered]).deliveredOrders, 1);
+      assert.equal(financeSummary([delivered]).resentShipments, 1);
+    });
+  } finally { globalThis.fetch = previousFetch; }
 });
 
 test('a commission cannot be paid after delivery status changes', async () => {

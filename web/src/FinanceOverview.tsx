@@ -16,6 +16,7 @@ export default function FinanceOverview({ finance, paidThenReturned }: Props) {
       <div><small>المحصّل المسجل في ركن</small><strong>{money(finance.collected)}</strong></div>
       <div><small>متبقٍ من الطلبات غير المسلّمة</small><strong>{money(finance.pendingOutstanding)}</strong></div>
       <div><small>توصيل محمّل على الطلبات</small><strong>{money(finance.deliveryCharged)}</strong></div>
+      <div><small>إعادة إرسال الشحنات</small><strong>{finance.resentShipments}</strong><small>ضمن نفس الطلب، بلا احتساب طلب أو عمولة إضافية</small></div>
       <div><small>تكلفة رسائل رِسالة المسجلة</small><strong>{money(finance.smsCost)}</strong></div>
       <div><small>تحصيل في طلبات ملغية أو راجعة</small><strong>{money(finance.returnedCollected)}</strong></div>
       <div><small>عمولات صُرفت لطلبات تغيّرت حالتها</small><strong>{money(paidThenReturned)}</strong></div>

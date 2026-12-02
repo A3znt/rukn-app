@@ -329,13 +329,13 @@ export async function createOrder(input, assignedAgent = null, creator = null) {
     createdByAdminOnBehalf: Boolean(creator?.impersonatedByAdmin),
     agentId: assignedAgent?.id || '', agentName: assignedAgent?.name || '',
     commissionAmount: 0, commissionEarnedAt: '', commissionPaidAt: '',
-    serviceId: service, status: 'creating', shipmentReference: '', shippingPrice: estimate,
+    serviceId: service, status: 'creating', shipmentReference: '', shipmentResendCount: 0, shippingPrice: estimate,
     darbStatus: '', shippingError: '', confirmationSms: 'pending', onWaySms: 'pending', postponementSms: 'pending', createdAt: now, updatedAt: now };
   const created = await ordersStore().setJSON(orderKey(id), initial, { onlyIfNew: true });
   if (!created.modified) return (await readOrder(id))?.data;
   return submitShipment(id, clean, service, estimate, config);
 }
-async function submitShipment(id, clean, service, estimate, config) {
+async function submitShipment(id, clean, service, estimate, config, { resend = false } = {}) {
   const core = shipmentInput(clean, service);
   let registeringContacts = true;
   try {
@@ -358,8 +358,10 @@ async function submitShipment(id, clean, service, estimate, config) {
       return (await readOrder(id)).data;
     }
     if (!shipment?.reference) throw new Error('الشحنة أُرسلت لكن رقم التتبع لم يرجع. راجع لوحة درب السبيل.');
+    const current = (await readOrder(id))?.data;
     const updated = await updateOrder(id, { status: 'confirmed', shipmentReference: String(shipment.reference), shipmentId: String(shipment._id || ''),
-      shippingPrice: estimate, darbStatus: String(shipment.status || 'pending') });
+      shippingPrice: estimate, darbStatus: String(shipment.status || 'pending'),
+      ...(resend ? { shipmentResendCount: Number(current?.shipmentResendCount || 0) + 1, lastShipmentResentAt: new Date().toISOString() } : {}) });
     if (config.autoMessages) {
       try { await sendStageSms(id, 'confirmation'); }
       catch (error) { await updateOrder(id, { confirmationSms: 'failed', confirmationSmsError: error.message || 'تعذر إرسال الرسالة.' }); }
@@ -380,9 +382,9 @@ export async function retryShipment(id, destination = {}) {
   const { clean, service, estimate, deliveryFee } = await quoteOrder(input);
   ensureValidCollection(entry.data.paid, clean.unitPrice, clean.quantity, deliveryFee, clean.items);
   clean.deliveryFee = deliveryFee;
-  await updateOrder(id, { status: 'creating', readyToRetry: false, shippingError: '', city: clean.city, area: clean.area,
-    address: clean.address, deliveryFee, shippingPrice: estimate }, entry.etag);
-  return submitShipment(id, clean, service, estimate, await settings());
+  await updateOrder(id, { ...clean, serviceId: service, status: 'creating', readyToRetry: false, shippingError: '',
+    deliveryFee, shippingPrice: estimate }, entry.etag);
+  return submitShipment(id, clean, service, estimate, await settings(), { resend: true });
 }
 export function smsTemplateRecord(order, stage, detailed = false) {
   const base = { phone: phone(order.phone), $1: order.orderNumber || orderNumberFromId(order.id) };

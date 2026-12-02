@@ -20,6 +20,7 @@ export function financeSummary(orders) {
   const outstanding = (items) => items.reduce((sum, order) => sum + Math.max(0, total(order) - amount(order.paid)), 0);
   return {
     activeOrders: active.length, deliveredOrders: delivered.length, pendingOrders: pending.length,
+    resentShipments: orders.filter((order) => !order.deletedAt).reduce((sum, order) => sum + amount(order.shipmentResendCount), 0),
     activeGross: active.reduce((sum, order) => sum + total(order), 0),
     deliveredGross: delivered.reduce((sum, order) => sum + total(order), 0),
     pendingGross: pending.reduce((sum, order) => sum + total(order), 0),
