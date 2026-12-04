@@ -1,0 +1,20 @@
+.action-queue-filters { flex-wrap: wrap; }
+.action-queue-list { margin: 0; padding: 0; list-style: none; }
+.action-queue-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .85rem;
+  padding: .9rem 1rem;
+  border-block-start: 1px solid currentColor;
+  border-block-start-color: color-mix(in srgb, currentColor 14%, transparent);
+  overflow-wrap: anywhere;
+}
+.action-queue-row h2 { margin: 0 0 .3rem; font-size: 1rem; }
+.action-queue-row p { margin: .2rem 0; font-size: .86rem; }
+.action-queue-next { font-weight: 600; }
+.action-queue-empty { padding: 1rem; margin: 0; }
+@media (max-width: 520px) {
+  .action-queue-row { grid-template-columns: minmax(0, 1fr); }
+  .action-queue-row .btn { justify-self: start; }
+}
