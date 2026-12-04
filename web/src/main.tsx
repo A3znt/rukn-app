@@ -37,6 +37,7 @@ import { exportOrdersCsv } from './order-export.mjs';
 import { dashboardMetrics, filterOrders, sortOrders, weeklyOrderActivity, type OrderSort } from './order-view';
 import { ApiError, api, getActingAsAgent, login, loginAgent, logout, money, orderNumber, orderTotal, session, setActingAsAgent, type Actor, type AgentSummary, type Bootstrap, type NotificationRecord, type Order, type OrderInput, type OrderStatus, type Package, type Settings } from './api';
 import { localPhone } from '../../shared/phone.mjs';
+import './rukn-olive.css';
 
 type View = 'overview' | 'attention' | 'orders' | 'shipping' | 'wallet' | 'team' | 'settings';
 const statusText: Record<OrderStatus, string> = {
