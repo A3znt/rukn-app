@@ -1,6 +1,6 @@
 # Rukn — interface design system
 
-This document can be imported into Google Stitch as the design context for future screens. The production implementation lives in `web/src/studio-theme.css` and React components under `web/src/`.
+This document can be imported into Google Stitch as the design context for future screens. The production implementation lives in `web/src/studio-theme.css`, `web/src/rukn-sand.css` and React components under `web/src/`.
 
 ## Product and direction
 
@@ -8,16 +8,15 @@ Rukn is a private Arabic RTL workspace for the shop owner and sales agents. The 
 
 ## Visual language
 
-- Warm ivory background `#f5f2ec`; paper surfaces `#fffcf8`; soft inset surfaces `#f8f4ed`.
-- Charcoal brown `#292721` for main text and dark panels. Muted copy `#777167`.
-- Bronze `#a17c48` for emphasis, with `#795a34` for solid buttons and links.
-- Positive status `#496e58`; warning and failure `#9b5c47`.
-- Fine border `#e6ded2`; shadows are short and subtle. Avoid blue, glass effects, neon, ornamental 3D objects, and excessive gradients.
+- Pale sand background `#f5efe7`, off-white surfaces `#fffdf8`, cream inset surfaces `#f0e6d9`.
+- Muted espresso `#5b4337` for mastheads and selected navigation, soft brown `#694e3e` for primary actions, and oat `#efe0cb` for highlights on dark surfaces.
+- Use separate semantic colors for shipping (slate blue), completed (green), postponed (amber), and failed or returned (muted red). Keep visible text labels.
+- Fine border `#e3d5c7`, shallow shadows and a subtly squared corner on feature panels. Use the angular frame motif only on large accent panels.
 - IBM Plex Sans Arabic. Use Arabic sentence case, clear numerals, and no all-caps UI labels.
 
 ## Layout and components
 
-- Desktop: 250 px dark navigation rail, 70 px top bar, content up to 1320 px, generous whitespace.
+- Desktop: 250 px light navigation rail with a dark active item, 70 px top bar, content up to 1320 px, generous whitespace.
 - Mobile: compact 64 px top bar, five actions in a fixed bottom navigation, central new-order action, 14 px page margins.
 - Overview: a compact dark masthead with current work counts and a prominent new-order button; then metric cards, state shortcuts, daily review, activity, and recent orders.
 - Order lists: customer and status first, then location, order code, product, date, and amount. Use direct row opening. Filters scroll horizontally on narrow screens.
