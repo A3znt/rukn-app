@@ -8,7 +8,7 @@ const groups: Record<ActionKind, { label: string; next: string }> = {
   failed: { label: 'تعذّر التوصيل', next: 'راجع سبب التعذّر وحدّد الإجراء المناسب مع المندوبة.' },
   ready: { label: 'جاهزة لإعادة الإرسال', next: 'راجع البيانات المحفوظة وتأكد من عدم وجود شحنة قبل الإرسال.' },
   postponed: { label: 'مؤجلة', next: 'راجع سبب التأجيل وموعد المتابعة.' },
-  stale: { label: 'بدون تحديث منذ 48 ساعة', next: 'تحقق من آخر حالة للشحنة في درب السبيل.' },
+  stale: { label: 'بدون تحديث في ركن منذ 48 ساعة', next: 'تحقق من آخر حالة للشحنة في درب السبيل.' },
 };
 const groupKeys = Object.keys(groups) as ActionKind[];
 const timestamp = new Intl.DateTimeFormat('ar-LY', { dateStyle: 'short', timeStyle: 'short' });
