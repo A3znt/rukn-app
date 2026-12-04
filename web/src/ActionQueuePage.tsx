@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { orderNumber, type Order } from './api';
 import type { ActionEntry, ActionKind } from './action-queue.mjs';
 import './action-queue.css';
+import { orderAssignee } from './order-follow-up.mjs';
 
 const groups: Record<ActionKind, { label: string; next: string }> = {
   review: { label: 'تحتاج مراجعة', next: 'راجع الطلب وحالة الشحنة في درب السبيل قبل أي إعادة إرسال.' },
@@ -32,7 +33,7 @@ export default function ActionQueuePage({ entries, onOpen }: {
         {visible.map(({ order, kind, updated }) => {
           const reason = kind === 'review' ? order.shippingError || order.carrierReason :
             kind === 'failed' || kind === 'postponed' ? order.carrierReason || order.manualCancellationReason : '';
-          const followUp = order.agentName || order.createdByName || 'غير معيّنة';
+          const followUp = orderAssignee(order);
           return <li className="action-queue-row" key={order.id}>
             <div>
               <h2><bdi>{orderNumber(order)}</bdi> · {groups[kind].label}</h2>
