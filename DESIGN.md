@@ -1,6 +1,6 @@
 # Rukn — interface design system
 
-This document can be imported into Google Stitch as the design context for future screens. The production implementation lives in `web/src/studio-theme.css`, `web/src/rukn-olive.css` and React components under `web/src/`.
+This document can be imported into Google Stitch as the design context for future screens. The production implementation lives in `web/src/studio-theme.css`, `web/src/rukn-sand.css` and React components under `web/src/`.
 
 ## Product and direction
 
@@ -8,10 +8,10 @@ Rukn is a private Arabic RTL workspace for the shop owner and sales agents. The 
 
 ## Visual language
 
-- Linen green background `#f2f4ed`, off-white surfaces `#fffefa`, pale sage inset surfaces `#ebefe4`.
-- Deep forest `#213c2e` for mastheads and selected navigation, olive `#344f30` for primary actions, and pale leaf `#dce9a6` for highlights on dark surfaces.
+- Pale sand background `#f5efe7`, off-white surfaces `#fffdf8`, cream inset surfaces `#f0e6d9`.
+- Muted espresso `#5b4337` for mastheads and selected navigation, soft brown `#694e3e` for primary actions, and oat `#efe0cb` for highlights on dark surfaces.
 - Use separate semantic colors for shipping (slate blue), completed (green), postponed (amber), and failed or returned (muted red). Keep visible text labels.
-- Fine border `#d7ddcf`, shallow shadows and a subtly squared corner on feature panels. Use the angular frame motif only on large accent panels.
+- Fine border `#e3d5c7`, shallow shadows and a subtly squared corner on feature panels. Use the angular frame motif only on large accent panels.
 - IBM Plex Sans Arabic. Use Arabic sentence case, clear numerals, and no all-caps UI labels.
 
 ## Layout and components

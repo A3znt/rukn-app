@@ -31,10 +31,10 @@ test('standalone web app colors match browser theme and refresh offline cache', 
     read('web/index.html'), read('web/public/manifest.webmanifest'), read('web/public/sw.js'),
   ]);
   const manifest = JSON.parse(manifestText);
-  assert.equal(manifest.theme_color, '#213c2e');
-  assert.equal(manifest.background_color, '#f2f4ed');
+  assert.equal(manifest.theme_color, '#5b4337');
+  assert.equal(manifest.background_color, '#f5efe7');
   assert.equal(manifest.short_name, 'ركن');
-  assert.match(html, /name="theme-color" content="#213c2e"/);
+  assert.match(html, /name="theme-color" content="#5b4337"/);
   assert.match(html, /<title>ركن/);
   assert.match(worker, /rukn-static-v10/);
   assert.equal(manifest.dir, 'rtl');
