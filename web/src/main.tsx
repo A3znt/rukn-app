@@ -22,6 +22,8 @@ import OrderForm from './OrderForm';
 import CopyButton from './CopyButton';
 import NotificationsPanel from './NotificationsPanel';
 import DailyReviewPanel from './DailyReviewPanel';
+import ActionQueuePage from './ActionQueuePage';
+import { buildActionQueue } from './action-queue.mjs';
 import TeamPage from './TeamPage';
 import AgentSettingsPage from './AgentSettingsPage';
 import WalletPage from './WalletPage';
@@ -34,7 +36,7 @@ import { dashboardMetrics, filterOrders, sortOrders, weeklyOrderActivity, type O
 import { ApiError, api, getActingAsAgent, login, loginAgent, logout, money, orderNumber, orderTotal, session, setActingAsAgent, type Actor, type AgentSummary, type Bootstrap, type NotificationRecord, type Order, type OrderInput, type OrderStatus, type Package, type Settings } from './api';
 import { localPhone } from '../../shared/phone.mjs';
 
-type View = 'overview' | 'orders' | 'shipping' | 'wallet' | 'team' | 'settings';
+type View = 'overview' | 'attention' | 'orders' | 'shipping' | 'wallet' | 'team' | 'settings';
 const statusText: Record<OrderStatus, string> = {
   creating: 'جاري إنشاء الشحنة', confirmed: 'قيد التجهيز', processing: 'قيد المعالجة', on_way: 'في الطريق', postponed: 'مؤجل', delivery_failed: 'تعذّر التوصيل', delivered: 'تم التسليم',
   returned: 'مرتجع', cancelled: 'ملغي', attention: 'يحتاج مراجعة',
@@ -444,6 +446,8 @@ function App() {
     }
   }
 
+  const actionQueue = useMemo(() => buildActionQueue(data.orders, lastSyncedAt?.getTime()), [data.orders, lastSyncedAt]);
+
   if (authenticated === null) return <div className="loading-screen"><span className="brand-mark"><img src="/rukn-logo.png" alt="ركن" /></span>{authError ? <><CircleAlert size={24} /><p role="alert">{authError}</p><button className="btn primary" onClick={() => void checkSession()}>إعادة المحاولة</button></> : <><div className="spinner" /><p>جاري تجهيز مساحة عملك…</p></>}</div>;
   if (!authenticated) return <Login onLogin={async (mode, token, username) => { if (mode === 'admin') await login(token); else await loginAgent(username, token); const actor = await session(); if (!actor) throw new Error('تعذر التحقق من الجلسة.'); refreshRequest.current += 1; setData(emptyBootstrap(actor)); setLastSyncedAt(null); setSyncError(''); setAuthenticated(true); void refresh().catch(() => {}); }} />;
 
@@ -456,9 +460,9 @@ function App() {
       <nav className="side-nav" aria-label="التنقل الرئيسي">
         <p>القائمة الرئيسية</p>
         {([
-          ['overview', LayoutDashboard, 'نظرة عامة'], ['orders', ClipboardList, 'الطلبات'],
+          ['overview', LayoutDashboard, 'نظرة عامة'], ['attention', CircleAlert, 'تحتاج إجراء'], ['orders', ClipboardList, 'الطلبات'],
           ['shipping', Truck, 'الشحن والتوصيل'], ...(data.actor.role === 'admin' ? [['team', Users, 'المندوبات']] as const : [['wallet', Wallet, 'محفظتي']] as const), ['settings', Settings2, 'الإعدادات'],
-        ] as const).map(([key, Icon, label]) => <button type="button" key={key} className={view === key ? 'active' : ''} aria-current={view === key ? 'page' : undefined} onClick={() => navigate(key)}><Icon size={19} strokeWidth={1.9} /><span>{label}</span>{key === 'orders' && <b>{metrics.total}</b>}</button>)}
+        ] as const).map(([key, Icon, label]) => <button type="button" key={key} className={view === key ? 'active' : ''} aria-current={view === key ? 'page' : undefined} onClick={() => navigate(key)}><Icon size={19} strokeWidth={1.9} /><span>{label}</span>{key === 'orders' && <b>{metrics.total}</b>}{key === 'attention' && lastSyncedAt && <b>{actionQueue.length}</b>}</button>)}
       </nav>
       <div className="sidebar-bottom">
         <div className="sidebar-tip"><RefreshCw size={18} /><strong>مزامنة تلقائية</strong><span>تُراجع حالات الشحن كل خمس دقائق.</span></div>
@@ -467,7 +471,7 @@ function App() {
     </aside>
 
     <main className="main" id="rukn-main">
-      <header className="topbar"><div className="topbar-right"><button className="icon-button menu-button" aria-label="القائمة" onClick={() => setMenuOpen(true)}><Menu size={22} /></button><div className="breadcrumb">مساحة العمل <ChevronLeft size={15} /> <b>{view === 'overview' ? 'نظرة عامة' : view === 'orders' ? 'الطلبات' : view === 'shipping' ? 'الشحن والتوصيل' : view === 'wallet' ? 'محفظتي' : view === 'team' ? 'المندوبات' : 'الإعدادات'}</b></div></div><div className="topbar-left"><button type="button" className="notification-trigger" aria-label={`الإشعارات، ${unreadNotifications} غير مقروء`} title="الإشعارات" onClick={() => setNotificationsOpen(true)}><Bell size={20} />{unreadNotifications > 0 && <span className="notification-badge">{unreadNotifications}</span>}</button><span className={`sync-time ${syncError ? 'has-error' : ''}`} role="status">{syncError ? 'تعذر التحديث' : lastSyncedAt ? `آخر تحديث ${lastSyncedAt.toLocaleTimeString('ar-LY', { hour: 'numeric', minute: '2-digit' })}` : 'جاري تحميل البيانات'}</span><button type="button" className="sync-button" aria-label="تحديث الطلبات" title="تحديث الطلبات" disabled={refreshing} onClick={() => void refresh().catch(() => {})}><RefreshCw size={16} className={refreshing ? 'spin' : ''} /><span>تحديث</span></button><span className="date-pill"><Clock3 size={15} />{today}</span><span className="top-avatar">{data.actor.name.slice(0, 1)}</span></div></header>
+      <header className="topbar"><div className="topbar-right"><button className="icon-button menu-button" aria-label="القائمة" onClick={() => setMenuOpen(true)}><Menu size={22} /></button><div className="breadcrumb">مساحة العمل <ChevronLeft size={15} /> <b>{view === 'overview' ? 'نظرة عامة' : view === 'attention' ? 'تحتاج إجراء' : view === 'orders' ? 'الطلبات' : view === 'shipping' ? 'الشحن والتوصيل' : view === 'wallet' ? 'محفظتي' : view === 'team' ? 'المندوبات' : 'الإعدادات'}</b></div></div><div className="topbar-left"><button type="button" className="notification-trigger" aria-label={`الإشعارات، ${unreadNotifications} غير مقروء`} title="الإشعارات" onClick={() => setNotificationsOpen(true)}><Bell size={20} />{unreadNotifications > 0 && <span className="notification-badge">{unreadNotifications}</span>}</button><span className={`sync-time ${syncError ? 'has-error' : ''}`} role="status">{syncError ? 'تعذر التحديث' : lastSyncedAt ? `آخر تحديث ${lastSyncedAt.toLocaleTimeString('ar-LY', { hour: 'numeric', minute: '2-digit' })}` : 'جاري تحميل البيانات'}</span><button type="button" className="sync-button" aria-label="تحديث الطلبات" title="تحديث الطلبات" disabled={refreshing} onClick={() => void refresh().catch(() => {})}><RefreshCw size={16} className={refreshing ? 'spin' : ''} /><span>تحديث</span></button><span className="date-pill"><Clock3 size={15} />{today}</span><span className="top-avatar">{data.actor.name.slice(0, 1)}</span></div></header>
       <div className="content">
         {actingAs && <div className="acting-as-banner" role="status"><span>أنت داخل حساب {data.actor.name} بصلاحيات المندوبة.</span><button type="button" onClick={() => void returnToAdmin()}>العودة إلى الإدارة</button></div>}
         {syncError && <div className="sync-warning" role="alert"><CircleAlert size={19} /><span>تعذر تحديث البيانات: {syncError}. {lastSyncedAt ? 'قد تكون الأرقام قديمة.' : 'لم يتم تحميل الطلبات بعد.'}</span><button type="button" disabled={refreshing} onClick={() => void refresh().catch(() => {})}>إعادة المحاولة</button></div>}
@@ -487,7 +491,7 @@ function App() {
               <small>تتجدد البيانات تلقائيًا كل خمس دقائق</small>
             </div>
           </section>
-          {metrics.attention > 0 && <div className="notice attention"><CircleAlert size={20} /><span><strong>{metrics.attention} طلب يحتاج مراجعة</strong> — تأكد من حالة الشحنة في درب السبيل قبل إعادة المحاولة.</span><button onClick={() => openOrders('all')}>عرض الطلبات <ArrowLeft size={16} /></button></div>}
+          <div className={actionQueue.length ? 'notice attention' : 'notice'}><CircleAlert size={20} /><span><strong>تحتاج إجراء ({actionQueue.length})</strong> · تابع الطلبات اللي تستنى مراجعة أو تحديث.</span><button type="button" onClick={() => navigate('attention')}>فتح قائمة المتابعة <ArrowLeft size={16} /></button></div>
           {smsCreditFailures > 0 && <div className="notice sms-credit-warning" role="alert"><CircleAlert size={20} /><span><strong>تعذّر إرسال رسائل {smsCreditFailures} طلب.</strong> رِسالة أبلغت أن الرصيد لم يكفِ وقت الإرسال. {data.actor.role === 'admin' ? 'اشحن الرصيد ثم افتح الطلبات لإعادة إرسال الرسائل الفاشلة.' : 'أبلغ المدير بشحن الرصيد، وبعدها افتح طلبك لإعادة الإرسال.'}</span>{data.actor.role === 'admin' && <a href="https://dashboard.resala.ly/" target="_blank" rel="noopener noreferrer">فتح رِسالة <ArrowUpLeft size={16} /></a>}</div>}
           {uncertainSmsCount > 0 && <div className="notice attention" role="alert"><CircleAlert size={20} /><span><strong>حالة رسائل {uncertainSmsCount} طلب غير مؤكدة.</strong> {data.actor.role === 'admin' ? 'راجع سجل رِسالة قبل أي إعادة؛ قد تكون الرسائل وصلت.' : 'أبلغ المدير ليتحقق من سجل رِسالة قبل أي إعادة.'}</span><button onClick={() => navigate('orders')}>عرض الطلبات <ArrowLeft size={16} /></button></div>}
           {phoneSupported && !phoneEnabled && <div className="notice notification-invite"><Bell size={20} /><span><strong>تحديثات ركن توصلك على الهاتف.</strong> فعّل الإشعارات لتصلك الرسائل وتحديثات الطلبات حتى لو ركن مقفول.</span><button onClick={() => setNotificationsOpen(true)}>تفعيل الإشعارات <ArrowLeft size={16} /></button></div>}
@@ -512,6 +516,11 @@ function App() {
             </div>
           </section>
           <div className="dashboard-grid"><div className="panel"><div className="panel-head"><div><span className="overline">آخر النشاط</span><h2>أحدث الطلبات</h2></div><button className="text-button" onClick={() => navigate('orders')}>عرض الكل <ArrowLeft size={16} /></button></div>{data.orders.length ? <OrderList orders={data.orders.slice(0, 5)} onSelect={setSelected} compact /> : <Empty title="هنا تبدأ حكاية أول طلب" description="أضف الطلب القادم من فيسبوك أو إنستغرام، والباقي علينا." onClick={() => setFormOpen(true)} />}</div><div className="panel flow-panel"><div className="panel-head"><div><span className="overline">سير العمل</span><h2>رحلة الطلب</h2></div></div><div className="flow-list"><FlowStep icon={ClipboardList} title="تسجيل الطلب" text="أدخل بيانات الزبون والمنتج" active /><FlowStep icon={Truck} title="إنشاء الشحنة" text="إرسال مباشر لدرب السبيل" active={Boolean(data.settings.serviceId)} /><FlowStep icon={MessageCircle} title="رسالة التأكيد" text="إشعار للزبون عبر رسالة" active={data.resalaConfigured} /><FlowStep icon={Send} title="في الطريق" text="تحديث تلقائي ورسالة ثانية" active={data.resalaConfigured} last /></div>{data.actor.role === 'admin' && <button className="flow-action" onClick={() => navigate('settings')}>إعدادات الربط <ArrowUpLeft size={17} /></button>}</div></div>
+        </>}
+
+        {lastSyncedAt && view === 'attention' && <>
+          <PageTitle overline="متابعة الطلبات" title="تحتاج إجراء" description="الطلبات الأهم تظهر أولًا. كل طلب يظهر مرة واحدة حتى لو عنده أكثر من سبب للمتابعة." />
+          <ActionQueuePage entries={actionQueue} onOpen={setSelected} />
         </>}
 
         {lastSyncedAt && view === 'orders' && <>
