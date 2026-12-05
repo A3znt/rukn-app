@@ -30,3 +30,7 @@ Rukn is a private Arabic RTL workspace for the shop owner and sales agents. The 
 - Minimum 42 px touch targets where practical, visible keyboard focus, descriptive button labels.
 - Motion uses a short 180–260 ms ease; it confirms navigation and feedback rather than delaying content. Respect `prefers-reduced-motion`.
 - Avoid horizontal scrolling at 320–390 px viewport widths. Preserve normal vertical scrolling inside forms and drawers.
+
+## Inventory dashboard
+
+Use a quiet summary of ready, in-production, low, and untracked stock. Every summary tile filters the same searchable SKU list. Use a common bar scale for the filtered rows, with text quantities so users can read the results without color. Keep orange shortage cues separate from the beige/brown brand palette. Independent references for dashboard hierarchy and operations overview: [INVENZO](https://www.behance.net/gallery/243159739/INVENZO-Inventory-Management-Dashboard) and [Materio](https://www.behance.net/gallery/242678675/Materio-Supply-Inventory-Management-Dashboard).

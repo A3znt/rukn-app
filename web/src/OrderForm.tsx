@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Box, Check, CircleAlert, Plus, RefreshCw, Trash2, Truck, X } from 'lucide-react';
 import { api, money, orderTotal, type Actor, type AgentSummary, type OrderInput, type OrderItem, type Package, type WarehouseProduct } from './api';
+import { stockKey, stockWarnings, type StockRow } from '../../shared/inventory.mjs';
+import './inventory.css';
 import { localPhone } from '../../shared/phone.mjs';
 
 interface Location { city: string; areas: string[] }
@@ -26,6 +28,25 @@ export default function OrderForm({ initial, carrierEdit = false, onClose, onCre
   const [quoteError, setQuoteError] = useState('');
   const [quoting, setQuoting] = useState(false);
   const [confirm, setConfirm] = useState(false);
+  const [stock, setStock] = useState<StockRow[]>();
+  const [stockFailed, setStockFailed] = useState(false);
+  const [checkingStock, setCheckingStock] = useState(false);
+  const [stockAcknowledged, setStockAcknowledged] = useState(false);
+  useEffect(() => {
+    if (initial || confirm) return;
+    let open = true;
+    void api<StockRow[]>('listStock').then(data => { if (open) {setStock(data);setStockFailed(false);} })
+      .catch(() => { if (open) setStockFailed(true); });
+    return () => { open = false; };
+  }, [initial, confirm]);
+  async function reviewStock() {
+    if (checkingStock) return;
+    setCheckingStock(true);
+    setStockAcknowledged(false);
+    try { setStock(await api<StockRow[]>('listStock'));setStockFailed(false); }
+    catch { setStockFailed(true); }
+    finally {setCheckingStock(false);setConfirm(true);}
+  }
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   useEffect(() => { closeButtonRef.current?.focus(); }, []);
   const [areaQuery, setAreaQuery] = useState('');
@@ -34,6 +55,9 @@ export default function OrderForm({ initial, carrierEdit = false, onClose, onCre
   const [customMethod, setCustomMethod] = useState(Boolean(initial?.paymentMethod && !['كاش', 'حوالة'].includes(initial.paymentMethod)));
   const method = form.paymentMethod ?? 'كاش';
   const items = form.items || [];
+  const warnings = initial ? [] : stockWarnings(items, stock || []);
+  const unmetStock = warnings.filter((row) => row.shortage === null || row.shortage > 0);
+  const needsStockAcknowledgment = stockFailed || unmetStock.length > 0;
   function updateItem(index: number, patch: Partial<OrderItem>) {
     setForm((old) => {
       const next = [...(old.items || [])];
@@ -162,11 +186,19 @@ export default function OrderForm({ initial, carrierEdit = false, onClose, onCre
       <div className="order-items">{items.map((item, index) => {
         const product = products.find((row) => row.id === item.warehouseProductId);
         const variant = product?.variants.find((row) => row.id === item.warehouseVariantId);
+        const availability = warnings.find((row) => row.key === stockKey(item.warehouseProductId, item.warehouseVariantId));
         return <section className="order-item-card" key={index} aria-label={`المنتج ${index + 1}`}><div className="order-item-head"><strong>المنتج {index + 1}</strong>{items.length > 1 && <button type="button" aria-label={`حذف المنتج ${index + 1}`} onClick={() => removeItem(index)}><Trash2 size={16} /></button>}</div>
           <label className="field">المنتج<select value={item.warehouseProductId} disabled={loading} onChange={(e) => chooseProduct(index, e.target.value)}><option value="">اختر المنتج</option>{products.map((row) => <option key={row.id} value={row.id} disabled={!row.isPublished || row.isBlocked}>{row.name} · {money(row.salePrice)}{row.isBlocked ? ' · موقوف' : !row.isPublished ? ' · بانتظار الاعتماد' : ''}</option>)}</select></label>
           {product && <label className="field">الصنف أو القياس<select value={item.warehouseVariantId} onChange={(e) => chooseVariant(index, e.target.value)}><option value="">اختر القياس</option>{product.variants.map((row) => <option key={row.id} value={row.id}>{row.sku}{row.attributes.length ? ` · ${row.attributes.map((part) => part.value).join(' / ')}` : ''}</option>)}</select></label>}
           {variant && <div className="warehouse-summary"><span><Box size={15} /> {variant.sku}</span><span>{variant.widthCM} × {variant.heightCM} × {variant.lengthCM} سم</span></div>}
           <div className="field-grid"><label className="field">الكمية<input type="number" min="1" step="1" value={item.quantity} onChange={(e) => updateItem(index, { quantity: Number(e.target.value || 0) })} /></label><label className="field">سعر القطعة<input type="number" min="0" step="0.01" value={item.unitPrice} onChange={(e) => updateItem(index, { unitPrice: Number(e.target.value || 0) })} /></label></div>
+          {!initial && variant && <div className={`inventory-inline${stockFailed || !availability?.stock || availability.shortage ? ' warning' : ''}`} role="status">
+            {stockFailed ? 'تعذر التحقق من كميات ركن؛ راجعي الإدارة قبل الوعد بالتسليم.' : !stock ? 'جاري التحقق من مخزون ركن…' :
+              !availability?.stock ? 'كمية هذا الصنف غير مسجّلة في ركن.' :
+              <>جاهز للبيع: <b>{availability.stock.ready}</b> · قيد التصنيع: <b>{availability.stock.making}</b>
+                {availability.shortage ? <div>الطلبية تحتاج {availability.requested} من هذا الصنف؛ ينقصك {availability.shortage} من الجاهز.</div> :
+                  availability.stock.ready <= availability.stock.threshold ? <div>تنبيه: الكمية الجاهزة قليلة.</div> : null}</>}
+          </div>}
           {product && item.unitPrice !== product.salePrice && <div className="catalog-price-note" role="note"><span>سعر المخزون الآن {money(product.salePrice)}</span><button type="button" className="btn ghost" onClick={() => updateItem(index, { unitPrice: product.salePrice })}>استخدمه</button></div>}
         </section>;
       })}<button type="button" className="add-order-item" disabled={items.length >= 8} onClick={() => set('items', [...items, { product: '', quantity: 1, unitPrice: 0, warehouseProductId: '', warehouseVariantId: '' }])}><Plus size={17} /> إضافة منتج آخر للطلبية</button></div>
@@ -187,6 +219,13 @@ export default function OrderForm({ initial, carrierEdit = false, onClose, onCre
       <div className={`quote-card ${currentQuote ? 'ready' : ''}`}><div><Truck size={19} /><span>سعر التوصيل من درب السبيل</span></div><strong>{currentQuote ? money(currentQuote.deliveryFee) : quoting ? 'جاري الحساب…' : 'أكمل البيانات'}</strong>{currentQuote?.components.map((item, index) => <div className="quote-part" key={index}><span>{item.label}</span><b>{money(item.amount)}</b></div>)}{currentQuote && <small><Check size={14} /> تم حساب السعر حسب المنتج والعنوان والخدمة</small>}{quoteError && <><p className="form-error"><CircleAlert size={16} />{quoteError}</p><button className="btn ghost" onClick={() => setQuoteAttempt((n) => n + 1)}><RefreshCw size={16} /> إعادة حساب السعر</button></>}</div>
       <div className="order-total-preview"><span>إجمالي الطلب مع التوصيل</span><strong>{currentQuote ? money(total) : '—'}</strong></div>
     </div>
-    <div className="drawer-footer"><button className="btn ghost" onClick={onClose}>إلغاء</button><button className="btn primary" disabled={busy || !method.trim() || !currentQuote || quoting || !collectionValid} onClick={() => initial ? currentQuote && onCreate({ ...form, deliveryFee: currentQuote.deliveryFee }) : setConfirm(true)}>{carrierEdit ? 'تحديث درب السبيل وركن' : initial ? 'حفظ التعديل' : 'مراجعة وإنشاء الشحنة'} <ArrowLeft size={17} /></button></div>
-  </section>{confirm && currentQuote && <div className="confirm-layer"><div className="confirm-card" role="dialog" aria-modal="true" aria-label="تأكيد إنشاء الشحنة"><span className="confirm-icon"><Truck size={25} /></span><h3>تأكيد الشحنة</h3><p>سيُرسل طلب <strong>{form.customer}</strong> إلى درب السبيل، ثم رسالة التأكيد للزبون.</p><div className="confirm-items">{items.map((item, index) => <div key={index}><span>{item.product} × {item.quantity}</span><strong>{money(item.unitPrice * item.quantity)}</strong></div>)}</div><div className="confirm-details"><span>{form.city}، {form.area}</span><strong>{money(currentQuote?.deliveryFee || 0)} توصيل</strong></div><div className="confirm-details"><span>إجمالي الطلب</span><strong>{money(total)}</strong></div><div className="confirm-details"><span>{method} · المتبقي</span><strong>{money(Math.max(0,total - form.paid))}</strong></div><div className="confirm-actions"><button className="btn ghost" onClick={() => setConfirm(false)}>مراجعة</button><button className="btn primary" disabled={busy} onClick={() => { setConfirm(false); onCreate({ ...form, deliveryFee: currentQuote?.deliveryFee || 0 }); }}>{busy ? 'جاري الإرسال…' : 'تأكيد وإرسال'}</button></div></div></div>}</div>;
+    <div className="drawer-footer"><button className="btn ghost" onClick={onClose}>إلغاء</button><button className="btn primary" disabled={busy || checkingStock || !method.trim() || !currentQuote || quoting || !collectionValid} onClick={() => initial ? currentQuote && onCreate({ ...form, deliveryFee: currentQuote.deliveryFee }) : void reviewStock()}>{carrierEdit ? 'تحديث درب السبيل وركن' : initial ? 'حفظ التعديل' : checkingStock ? 'جاري فحص المخزون…' : 'مراجعة وإنشاء الشحنة'} <ArrowLeft size={17} /></button></div>
+  </section>{confirm && currentQuote && <div className="confirm-layer"><div className="confirm-card" role="dialog" aria-modal="true" aria-label="تأكيد إنشاء الشحنة"><span className="confirm-icon"><Truck size={25} /></span><h3>تأكيد الشحنة</h3><p>سيُرسل طلب <strong>{form.customer}</strong> إلى درب السبيل، ثم رسالة التأكيد للزبون.</p>
+      {needsStockAcknowledgment && <div className="inventory-inline warning inventory-confirm-stock">
+        <strong>راجعي الجاهز قبل الإرسال</strong>
+        {stockFailed ? <span>تعذر جلب أحدث الكميات من ركن.</span> : unmetStock.map((entry) =>
+          <span key={entry.key}>{entry.name}: {entry.shortage === null ? 'الكمية غير مسجّلة' : `ناقص ${entry.shortage} من الجاهز`}</span>)}
+        <label><input type="checkbox" checked={stockAcknowledged} onChange={event => setStockAcknowledged(event.target.checked)} /> راجعت التنبيه وأريد المتابعة</label>
+      </div>}
+      <div className="confirm-items">{items.map((item, index) => <div key={index}><span>{item.product} × {item.quantity}</span><strong>{money(item.unitPrice * item.quantity)}</strong></div>)}</div><div className="confirm-details"><span>{form.city}، {form.area}</span><strong>{money(currentQuote?.deliveryFee || 0)} توصيل</strong></div><div className="confirm-details"><span>إجمالي الطلب</span><strong>{money(total)}</strong></div><div className="confirm-details"><span>{method} · المتبقي</span><strong>{money(Math.max(0,total - form.paid))}</strong></div><div className="confirm-actions"><button className="btn ghost" onClick={() => setConfirm(false)}>مراجعة</button><button className="btn primary" disabled={busy || (needsStockAcknowledgment && !stockAcknowledged)} onClick={() => { setConfirm(false); onCreate({ ...form, deliveryFee: currentQuote?.deliveryFee || 0 }); }}>{busy ? 'جاري الإرسال…' : 'تأكيد وإرسال'}</button></div></div></div>}</div>;
 }
