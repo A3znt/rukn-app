@@ -24,6 +24,10 @@ test('mobile navigation exposes current page and all account-appropriate destina
   assert.match(source, /\['orders', ClipboardList/);
   assert.match(source, /\['shipping', Truck/);
   assert.match(source, /data\.actor\.role === 'admin'/);
+  const mobile = source.split('className="bottom-tabs"')[1]?.split('</nav>')[0] || '';
+  assert.match(mobile, /\['inventory', Box, 'المخزون'\]/);
+  assert.doesNotMatch(mobile, /\['settings'/);
+  assert.match(source, /\['settings', Settings2, 'الإعدادات'\]/);
 });
 
 test('standalone web app colors match browser theme and refresh offline cache', async () => {
@@ -41,10 +45,13 @@ test('standalone web app colors match browser theme and refresh offline cache', 
 });
 
 test('holographic overview chart is calculated from order dates instead of fixture data', async () => {
-  const [view, dashboard] = await Promise.all([read('web/src/main.tsx'), read('web/src/order-view.ts')]);
-  assert.match(view, /className="insights-panel"/);
+  const [view, dashboard, chart] = await Promise.all([read('web/src/main.tsx'), read('web/src/order-view.ts'), read('web/src/ActivityChart.tsx')]);
+  assert.match(chart, /rhythm-activity/);
+  assert.match(view, /ActivityChart days=\{weeklyActivity\}/);
   assert.match(view, /weeklyOrderActivity\(data\.orders\)/);
-  assert.match(view, /day\.count/);
+  assert.match(chart, /day\.count/);
+  assert.match(chart, /aria-pressed/);
+  assert.match(chart, /aria-live/);
   assert.match(dashboard, /orders\.reduce\(\(total, order\)/);
   assert.match(dashboard, /Date\.parse\(order\.createdAt\)/);
   assert.match(dashboard, /length: 7/);
