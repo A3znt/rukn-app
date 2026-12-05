@@ -1117,3 +1117,23 @@ test('daily check fetches the Darb shipment before marking it reviewed', async (
     });
   } finally { globalThis.fetch = previousFetch; }
 });
+
+test('only admin can update inventory and stock reads do not expose unrelated D1 records', async () => {
+  await withContext({ DB: fakeD1(), APP_TOKEN: 'fixture-inventory-admin' }, async () => {
+    const staff = await createAgent({ name:'موظفة تجريبية', username:'stockfixture', password:'test-fixture-stock-only' });
+    const cookie = agentSessionCookie(await loginAgent(staff.username, 'test-fixture-stock-only')).split(';')[0];
+    await ordersStore().setJSON('orders/example', { phone:'fixture-not-returned' });
+    const call = (action, headers, stock) => ordersApi(new Request('https://rukn.example/api/orders',{
+      method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify({action,stock}),
+    }));
+    const payload={productId:'p',variantId:'v',ready:2,making:6,threshold:1,version:''};
+    assert.equal((await call('listStock',{})).status,401);
+    assert.equal((await (await call('saveStock',{Cookie:cookie},payload)).json()).ok,false);
+    assert.deepEqual((await (await call('listStock',{Cookie:cookie})).json()).data,[]);
+    const saved=await (await call('saveStock',{Authorization:'Bearer fixture-inventory-admin'},payload)).json();
+    assert.equal(saved.ok,true);
+    const listed=await (await call('listStock',{Cookie:cookie})).json();
+    assert.deepEqual(listed.data,[saved.data]);
+    assert.equal(JSON.stringify(listed).includes('fixture-not-returned'),false);
+  });
+});

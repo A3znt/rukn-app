@@ -1,3 +1,4 @@
+import { listStock, saveStock } from './inventory.mjs';
 import { canCorrectShipment } from '../shared/shipment-recovery.mjs';
 import { removeOrder, createOrder, darb, editPendingShipment, ensureValidCollection, env, json, linkShipmentReference, listDeliveryLocations, listOrders, listWarehouseProducts, quoteOrder, readOrder, resalaReady, retryShipment, sameOrigin, shippingComponents, syncSmsDelivery, sendPostponementSms,
   saveSettings, sendStageSms, settings, syncOrder, updateOrder } from './core.mjs';
@@ -149,6 +150,11 @@ export default async function handler(request) {
         return json({ ok: true, data: await listDeliveryLocations() });
       case 'warehouseProducts':
         return json({ ok: true, data: await listWarehouseProducts() });
+      case 'listStock':
+        return json({ ok: true, data: await listStock() });
+      case 'saveStock':
+        requireAdmin();
+        return json({ ok: true, data: await saveStock(input.stock) });
       case 'quoteOrder': {
         const { service, deliveryFee, estimate } = await quoteOrder(input.order || {});
         return json({ ok: true, data: { serviceId: service, deliveryFee, components: shippingComponents(estimate) } });

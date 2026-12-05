@@ -20,6 +20,7 @@ import './sms.css';
 import './studio-theme.css';
 import './rukn-motion.css';
 import OrderForm from './OrderForm';
+import InventoryPage from './InventoryPage';
 import CopyButton from './CopyButton';
 import NotificationsPanel from './NotificationsPanel';
 import DailyReviewPanel from './DailyReviewPanel';
@@ -39,7 +40,7 @@ import { ApiError, api, getActingAsAgent, login, loginAgent, logout, money, orde
 import { localPhone } from '../../shared/phone.mjs';
 import './rukn-sand.css';
 
-type View = 'overview' | 'attention' | 'orders' | 'shipping' | 'wallet' | 'team' | 'settings';
+type View = 'overview' | 'attention' | 'orders' | 'shipping' | 'inventory' | 'wallet' | 'team' | 'settings';
 const statusText: Record<OrderStatus, string> = {
   creating: 'جاري إنشاء الشحنة', confirmed: 'قيد التجهيز', processing: 'قيد المعالجة', on_way: 'في الطريق', postponed: 'مؤجل', delivery_failed: 'تعذّر التوصيل', delivered: 'تم التسليم',
   returned: 'مرتجع', cancelled: 'ملغي', attention: 'يحتاج مراجعة',
@@ -464,7 +465,7 @@ function App() {
         <p>القائمة الرئيسية</p>
         {([
           ['overview', LayoutDashboard, 'نظرة عامة'], ['attention', CircleAlert, 'تحتاج إجراء'], ['orders', ClipboardList, 'الطلبات'],
-          ['shipping', Truck, 'الشحن والتوصيل'], ...(data.actor.role === 'admin' ? [['team', Users, 'المندوبات']] as const : [['wallet', Wallet, 'محفظتي']] as const), ['settings', Settings2, 'الإعدادات'],
+          ['shipping', Truck, 'الشحن والتوصيل'], ['inventory', Box, 'المخزون والتصنيع'], ...(data.actor.role === 'admin' ? [['team', Users, 'المندوبات']] as const : [['wallet', Wallet, 'محفظتي']] as const), ['settings', Settings2, 'الإعدادات'],
         ] as const).map(([key, Icon, label]) => <button type="button" key={key} className={view === key ? 'active' : ''} aria-current={view === key ? 'page' : undefined} onClick={() => navigate(key)}><Icon size={19} strokeWidth={1.9} /><span>{label}</span>{key === 'orders' && <b>{metrics.total}</b>}{key === 'attention' && lastSyncedAt && <b>{actionQueue.length}</b>}</button>)}
       </nav>
       <div className="sidebar-bottom">
@@ -474,7 +475,7 @@ function App() {
     </aside>
 
     <main className="main" id="rukn-main">
-      <header className="topbar"><div className="topbar-right"><button className="icon-button menu-button" aria-label="القائمة" onClick={() => setMenuOpen(true)}><Menu size={22} /></button><div className="breadcrumb">مساحة العمل <ChevronLeft size={15} /> <b>{view === 'overview' ? 'نظرة عامة' : view === 'attention' ? 'تحتاج إجراء' : view === 'orders' ? 'الطلبات' : view === 'shipping' ? 'الشحن والتوصيل' : view === 'wallet' ? 'محفظتي' : view === 'team' ? 'المندوبات' : 'الإعدادات'}</b></div></div><div className="topbar-left"><button type="button" className="notification-trigger" aria-label={`الإشعارات، ${unreadNotifications} غير مقروء`} title="الإشعارات" onClick={() => setNotificationsOpen(true)}><Bell size={20} />{unreadNotifications > 0 && <span className="notification-badge">{unreadNotifications}</span>}</button><span className={`sync-time ${syncError ? 'has-error' : ''}`} role="status">{syncError ? 'تعذر التحديث' : lastSyncedAt ? `آخر تحديث ${lastSyncedAt.toLocaleTimeString('ar-LY', { hour: 'numeric', minute: '2-digit' })}` : 'جاري تحميل البيانات'}</span><button type="button" className="sync-button" aria-label="تحديث الطلبات" title="تحديث الطلبات" disabled={refreshing} onClick={() => void refresh().catch(() => {})}><RefreshCw size={16} className={refreshing ? 'spin' : ''} /><span>تحديث</span></button><span className="date-pill"><Clock3 size={15} />{today}</span><span className="top-avatar">{data.actor.name.slice(0, 1)}</span></div></header>
+      <header className="topbar"><div className="topbar-right"><button className="icon-button menu-button" aria-label="القائمة" onClick={() => setMenuOpen(true)}><Menu size={22} /></button><div className="breadcrumb">مساحة العمل <ChevronLeft size={15} /> <b>{view === 'overview' ? 'نظرة عامة' : view === 'attention' ? 'تحتاج إجراء' : view === 'orders' ? 'الطلبات' : view === 'shipping' ? 'الشحن والتوصيل' : view === 'inventory' ? 'المخزون والتصنيع' : view === 'wallet' ? 'محفظتي' : view === 'team' ? 'المندوبات' : 'الإعدادات'}</b></div></div><div className="topbar-left"><button type="button" className="notification-trigger" aria-label={`الإشعارات، ${unreadNotifications} غير مقروء`} title="الإشعارات" onClick={() => setNotificationsOpen(true)}><Bell size={20} />{unreadNotifications > 0 && <span className="notification-badge">{unreadNotifications}</span>}</button><span className={`sync-time ${syncError ? 'has-error' : ''}`} role="status">{syncError ? 'تعذر التحديث' : lastSyncedAt ? `آخر تحديث ${lastSyncedAt.toLocaleTimeString('ar-LY', { hour: 'numeric', minute: '2-digit' })}` : 'جاري تحميل البيانات'}</span><button type="button" className="sync-button" aria-label="تحديث الطلبات" title="تحديث الطلبات" disabled={refreshing} onClick={() => void refresh().catch(() => {})}><RefreshCw size={16} className={refreshing ? 'spin' : ''} /><span>تحديث</span></button><span className="date-pill"><Clock3 size={15} />{today}</span><span className="top-avatar">{data.actor.name.slice(0, 1)}</span></div></header>
       <div className="content" data-rukn-view={view}>
         {actingAs && <div className="acting-as-banner" role="status"><span>أنت داخل حساب {data.actor.name} بصلاحيات المندوبة.</span><button type="button" onClick={() => void returnToAdmin()}>العودة إلى الإدارة</button></div>}
         {syncError && <div className="sync-warning" role="alert"><CircleAlert size={19} /><span>تعذر تحديث البيانات: {syncError}. {lastSyncedAt ? 'قد تكون الأرقام قديمة.' : 'لم يتم تحميل الطلبات بعد.'}</span><button type="button" disabled={refreshing} onClick={() => void refresh().catch(() => {})}>إعادة المحاولة</button></div>}
@@ -499,6 +500,7 @@ function App() {
           {uncertainSmsCount > 0 && <div className="notice attention" role="alert"><CircleAlert size={20} /><span><strong>حالة رسائل {uncertainSmsCount} طلب غير مؤكدة.</strong> {data.actor.role === 'admin' ? 'راجع سجل رِسالة قبل أي إعادة؛ قد تكون الرسائل وصلت.' : 'أبلغ المدير ليتحقق من سجل رِسالة قبل أي إعادة.'}</span><button onClick={() => navigate('orders')}>عرض الطلبات <ArrowLeft size={16} /></button></div>}
           {phoneSupported && !phoneEnabled && <div className="notice notification-invite"><Bell size={20} /><span><strong>تحديثات ركن توصلك على الهاتف.</strong> فعّل الإشعارات لتصلك الرسائل وتحديثات الطلبات حتى لو ركن مقفول.</span><button onClick={() => setNotificationsOpen(true)}>تفعيل الإشعارات <ArrowLeft size={16} /></button></div>}
           {data.actor.role === 'admin' && !data.resalaConfigured && <div className="notice"><MessageCircle size={20} /><span><strong>رسائل الزبائن تنتظر قوالب رسالة.</strong> أضف معرّفَي القالبين المعتمدين على الخادم لتبدأ الرسائل التلقائية.</span><button onClick={() => navigate('settings')}>التفاصيل <ArrowLeft size={16} /></button></div>}
+          <button type="button" className="btn ghost" onClick={() => navigate('inventory')}><Box size={17} /> عرض المخزون والتصنيع</button>
           <div className="section-heading"><div><span className="overline">ملخص الطلبات</span><h2>أرقامك بنظرة واحدة</h2></div><span className="muted">تتحدث تلقائيًا مع كل طلب</span></div>
           <div className="metric-grid">
             <Metric icon={ClipboardList} label="إجمالي الطلبات" value={String(metrics.total)} note="اضغط لعرض كل الطلبات" tone="teal" onClick={() => openOrders('all')} />
@@ -571,6 +573,7 @@ function App() {
           </div>
         </>}
 
+        {lastSyncedAt && view === 'inventory' && <InventoryPage editable={data.actor.role === 'admin'} />}
         {lastSyncedAt && view === 'team' && data.actor.role === 'admin' && <TeamPage agents={data.agents} finance={data.finance} requests={data.payoutRequests} busy={busy} run={action} onEnterAgent={enterAgentAccount} />}
         {lastSyncedAt && view === 'wallet' && data.actor.role === 'agent' && <WalletPage entries={data.walletEntries} summary={data.commission} orders={data.orders} profile={data.payoutProfile} requests={data.payoutRequests} busy={busy} onSaveProfile={async (profile) => { await action(() => api('savePayoutProfile', { profile }), 'تم حفظ بيانات الاستلام'); }} onRequestPayout={async () => { await action(() => api('requestPayout'), 'وصل طلب السحب للمدير'); }} onCancelPayout={async (id) => { await action(() => api('cancelPayout', { id }), 'أُلغي طلب السحب'); }} refreshing={refreshing} onRefresh={() => void refresh().catch(() => {})} onOpenOrder={setSelected} />}
         {lastSyncedAt && view === 'settings' && data.actor.role === 'admin' && <SettingsPage settings={data.settings} resalaConfigured={data.resalaConfigured} smsCreditFailures={smsCreditFailures} busy={busy} onSave={async (next) => { try { await action(() => api<Settings>('saveSettings', { settings: next }), 'تم حفظ الإعدادات'); } catch { /* toast */ } }} />}
