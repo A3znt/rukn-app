@@ -23,12 +23,13 @@ export function CarrierDesk({ report }: { report?:ShippingReport | null }) {
 
 type CarrierStep = { label:string; at:string };
 export function CarrierHistory({ order }: { order:Order }) {
-  const [rows,setRows]=useState<CarrierStep[]>();
+  const [history,setHistory]=useState<{ source:'timeline'|'carrier'|'stored'; rows:CarrierStep[] }>();
+  const rows = history?.rows;
   const [error,setError]=useState('');
   const [loading,setLoading]=useState(false);
   async function load() {
     setLoading(true);setError('');
-    try {setRows(await api<CarrierStep[]>('carrierHistory',{id:order.id}));}
+    try {setHistory(await api<{ source:'timeline'|'carrier'|'stored'; rows:CarrierStep[] }>('carrierHistory',{id:order.id}));}
     catch {setError('ما قدرناش نجيب سجل درب السبيل توا. حالة الطلب في ركن ما تغيّرتش.');}
     finally {setLoading(false);}
   }
@@ -37,7 +38,9 @@ export function CarrierHistory({ order }: { order:Order }) {
     <div className="carrier-history-head"><h4><Truck size={17} aria-hidden="true" /> سجل الشحنة من درب السبيل</h4>
       <button type="button" className="btn ghost" disabled={loading} onClick={()=>void load()}><History size={16} />{loading?'جاري الجلب…':rows?'تحديث السجل':'عرض السجل'}</button></div>
     {error && <p role="alert">{error}</p>}
-    {rows && !rows.length && <p role="status">درب السبيل ما رجّعش حركات لهذه الشحنة.</p>}
+    {history?.source === 'carrier' && <p role="status">درب السبيل ما رجّعش سجل الحركات. المعروض هو آخر حالة من الشركة.</p>}
+    {history?.source === 'stored' && <p role="status">تعذر التحقق من سجل الشركة. المعروض هو آخر حالة محفوظة في ركن، مش تحديث جديد.</p>}
+    {rows && !rows.length && <p>لا توجد حالة محفوظة لهذه الشحنة.</p>}
     {rows && rows.length > 0 && <ol>{rows.map(({label,at},index)=><li key={index}><Clock3 size={15} aria-hidden="true" /><strong><bdi>{label}</bdi></strong>
       {at ? <time dateTime={at}>{formatStamp(at)}</time> : <small>الوقت غير متوفر</small>}</li>)}</ol>}
   </section>;

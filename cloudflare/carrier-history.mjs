@@ -1,4 +1,4 @@
-import { darb } from './core.mjs';
+import { darb, exactShipment } from './core.mjs';
 
 const normalize = (value) => String(value || '').trim().toLowerCase().replace(/[\s-]+/g,'_');
 const allowed = {
@@ -29,11 +29,28 @@ export function normalizeCarrierHistory(payload) {
   }
   return [...unique.values()].sort((a,b)=>b.at.localeCompare(a.at)).slice(0,50);
 }
+function statusRow(value, when = '') {
+  const code = normalize(value);
+  return code ? [{ label: Object.hasOwn(allowed,code) ? allowed[code] : 'حالة غير مصنّفة', at:time(when) }] : [];
+}
 export async function carrierHistory(order) {
   const reference = String(order?.shipmentReference || '');
   if (order?.deletedAt || order?.carrierDeletedAt || order?.darbStatus === 'not_found' || !/^[a-zA-Z0-9_-]{1,80}$/.test(reference)) {
     throw new Error('لا توجد شحنة نشطة يمكن قراءة سجلها.');
   }
-  const history = await darb('GET', '/api/local/shipments/timeline/' + encodeURIComponent(reference));
-  return normalizeCarrierHistory(history);
+  try {
+    const history = await darb('GET', '/api/local/shipments/timeline/' + encodeURIComponent(reference));
+    const rows = normalizeCarrierHistory(history);
+    if (rows.length) return { source:'timeline', rows };
+  } catch (error) {
+    // Do not add load while the carrier is rate-limiting requests.
+    if (error?.status === 429) return { source:'stored', rows:statusRow(order.darbStatus) };
+  }
+  try {
+    const shipment = exactShipment(await darb('GET', '/api/local/shipments/?reference=' + encodeURIComponent(reference)), reference);
+    if (shipment?.status && (!order.shipmentId || shipment._id === order.shipmentId)) {
+      return { source:'carrier', rows:statusRow(shipment.status, shipment.statusUpdatedAt || shipment.statusChangedAt) };
+    }
+  } catch { /* Keep the distinction between an unavailable carrier and an unchanged shipment. */ }
+  return { source:'stored', rows:statusRow(order.darbStatus) };
 }
