@@ -1188,7 +1188,7 @@ test('carrier timeline filters its payload, deduplicates and verifies ownership 
       assert.equal((await (await req(other)).json()).ok,false);
       assert.equal(calls,0);
       const content=await (await req(owned)).json();
-      assert.deepEqual(content.data,[{label:'تم التسليم',at:'2026-12-03T13:00:00.000Z'},{label:'راجعة',at:'2026-12-02T13:00:00.000Z'},{label:'راجعة في الطريق',at:''}]);
+      assert.deepEqual(content.data,{source:'timeline',rows:[{label:'تم التسليم',at:'2026-12-03T13:00:00.000Z'},{label:'راجعة',at:'2026-12-02T13:00:00.000Z'},{label:'راجعة في الطريق',at:''}]});
       assert.equal(calls,1);
     });
   }finally{globalThis.fetch=before;}
@@ -1214,6 +1214,24 @@ test('background carrier sync reports a rate limit and respects Retry-After', as
       await scheduled();
       assert.equal(calls,6);
       assert.equal((await syncReport()).skipped,8);
+    });
+  }finally{globalThis.fetch=before;}
+});
+
+test('unavailable history shows an exact carrier match or a clearly labelled saved state', async () => {
+  const {carrierHistory} = await import('../cloudflare/carrier-history.mjs');
+  const before=globalThis.fetch; let match=true;
+  globalThis.fetch=async url => {
+    const path=new URL(url).pathname;
+    if(path.includes('/timeline/'))return Response.json({status:false},{status:403});
+    return Response.json({status:true,data:{results:[{_id:match?'valid':'mismatch',reference:'TEST123',status:'delivered',statusUpdatedAt:'2026-12-05T09:00:00Z'}]}});
+  };
+  try {
+    await withContext({DARB_API_KEY:'fake',DARB_ACCOUNT_ID:'fake'},async()=>{
+      const order={shipmentReference:'TEST123',shipmentId:'valid',darbStatus:'pending'};
+      assert.deepEqual(await carrierHistory(order),{source:'carrier',rows:[{label:'تم التسليم',at:'2026-12-05T09:00:00.000Z'}]});
+      match=false;
+      assert.deepEqual(await carrierHistory(order),{source:'stored',rows:[{label:'معلّقة',at:''}]});
     });
   }finally{globalThis.fetch=before;}
 });
