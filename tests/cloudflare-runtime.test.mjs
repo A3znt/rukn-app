@@ -1137,3 +1137,83 @@ test('only admin can update inventory and stock reads do not expose unrelated D1
     assert.equal(JSON.stringify(listed).includes('fixture-not-returned'),false);
   });
 });
+
+test('carrier recovery updates the original order and publishes scoped revisions only', async () => {
+  const before = globalThis.fetch;
+  const id = 'abab1122-abab-4bab-8bab-abababababab';
+  const assigned = 'aaaaaaba-aaaa-4aaa-aaaa-aaaaaaaaaaaa';
+  const entered = 'aaaaaabb-aaaa-4aaa-aaaa-aaaaaaaaaaaa';
+  const unrelated = 'aaaaaabc-aaaa-4aaa-aaaa-aaaaaaaaaaaa';
+  const {carrierRevision} = await import('../cloudflare/carrier-sync-state.mjs');
+  globalThis.fetch = async () => Response.json({status:true,data:{results:[{_id:'aaaaaaaaaaaaaaaaaaaaaaaa',reference:'111111',status:'pending'}]}});
+  try {
+    await withContext({DB:fakeD1(),APP_TOKEN:'fixture',DARB_API_KEY:'fake',DARB_ACCOUNT_ID:'fake'},async()=>{
+      await ordersStore().setJSON('orders/'+id,{id,status:'attention',darbStatus:'not_found',shippingError:'not found',shipmentReference:'111111',shipmentId:'aaaaaaaaaaaaaaaaaaaaaaaa',createdAt:'2026-12-01T12:00:00Z',agentId:assigned,createdById:entered});
+      const recovered=await syncOrder(id);
+      assert.equal(recovered.status,'confirmed');
+      assert.equal(recovered.shippingError,'');
+      assert.equal(recovered.id,id);
+      const rev=await carrierRevision('admin');
+      assert.match(rev,/^[a-f0-9-]{36}$/);
+      assert.equal(await carrierRevision(entered),rev);
+      assert.equal(await carrierRevision(assigned),rev);
+      assert.equal(await carrierRevision(unrelated),'');
+      await syncOrder(id);
+      assert.equal(await carrierRevision('admin'),rev);
+    });
+  } finally { globalThis.fetch=before; }
+});
+
+test('carrier timeline filters its payload, deduplicates and verifies ownership before fetching', async () => {
+  const before=globalThis.fetch;
+  let calls=0;
+  globalThis.fetch = async (url) => {
+    calls++;
+    assert.equal(new URL(url).pathname,'/api/local/shipments/timeline/TEST123');
+    return Response.json({status:true,data:{results:[
+      {_id:'e1',type:'returned',timestamp:'2026-12-02T13:00:00Z',phone:'private'},
+      {_id:'e2',type:'delivered',createdAt:'2026-12-03T13:00:00Z',remarks:'private'},
+      {_id:'e2',type:'delivered',createdAt:'2026-12-03T13:00:00Z'},
+      {_id:'e3',type:'return_in_transit',timestamp:'not-a-time'},
+    ]}});
+  };
+  try{
+    await withContext({DB:fakeD1(),APP_TOKEN:'fixture',DARB_API_KEY:'fake',DARB_ACCOUNT_ID:'fake'},async()=>{
+      const staff=await createAgent({name:'اختبار',username:'historyonly',password:'fixture-history-only'});
+      const cookie=agentSessionCookie(await loginAgent(staff.username,'fixture-history-only')).split(';')[0];
+      const owned='bbbbbbba-bbbb-4bbb-bbbb-bbbbbbbbbbbb', other='bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb';
+      await ordersStore().setJSON('orders/'+owned,{id:owned,shipmentReference:'TEST123',agentId:staff.id});
+      await ordersStore().setJSON('orders/'+other,{id:other,shipmentReference:'TEST123',agentId:'other'});
+      const req=(id)=>ordersApi(new Request('https://rukn.example/api/orders',{method:'POST',headers:{Cookie:cookie,'Content-Type':'application/json'},body:JSON.stringify({action:'carrierHistory',id})}));
+      assert.equal((await (await req(other)).json()).ok,false);
+      assert.equal(calls,0);
+      const content=await (await req(owned)).json();
+      assert.deepEqual(content.data,[{label:'تم التسليم',at:'2026-12-03T13:00:00.000Z'},{label:'راجعة',at:'2026-12-02T13:00:00.000Z'},{label:'راجعة في الطريق',at:''}]);
+      assert.equal(calls,1);
+    });
+  }finally{globalThis.fetch=before;}
+});
+
+test('background carrier sync reports a rate limit and respects Retry-After', async () => {
+  const before=globalThis.fetch;
+  const {default: scheduled}=await import('../cloudflare/sync.mjs');
+  const {syncReport}=await import('../cloudflare/carrier-sync-state.mjs');
+  let calls=0;
+  globalThis.fetch=async () => {calls++;return Response.json({status:false},{status:429,headers:{'Retry-After':'900'}});};
+  try{
+    await withContext({DB:fakeD1(),APP_TOKEN:'fixture',DARB_API_KEY:'fake',DARB_ACCOUNT_ID:'fake'},async()=>{
+      for(let i=0;i<8;i++){
+        const id='bbbbbbba-bbbb-4bbb-bbbb-bbbbbbbbbbb'+i;
+        await ordersStore().setJSON('orders/'+id,{id,createdAt:'2026-12-03T12:00:00Z',status:'confirmed',darbStatus:'pending',shipmentReference:'TEST'+i});
+      }
+      await scheduled();
+      assert.equal(calls,6);
+      const report=await syncReport();
+      assert.equal(report.failed,6);assert.equal(report.skipped,2);assert.equal(report.rateLimited,true);
+      assert.ok(Date.parse(report.retryAfter)>Date.now()+14*60_000);
+      await scheduled();
+      assert.equal(calls,6);
+      assert.equal((await syncReport()).skipped,8);
+    });
+  }finally{globalThis.fetch=before;}
+});
