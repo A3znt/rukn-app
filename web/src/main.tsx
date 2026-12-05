@@ -6,7 +6,7 @@ import {
   ArrowDownLeft, ArrowLeft, ArrowUpLeft, Bell, Box, Check, CheckCheck, ChevronLeft,
   Camera, CircleAlert, ClipboardList, Clock3, CreditCard, Download, LayoutDashboard,
   LockKeyhole, LogOut, MapPin, Menu, MessageCircle, PackageCheck, Phone, Plus, RefreshCw, Search,
-  Send, Settings2, ShieldCheck, Sparkles, Truck, Users, Wallet, X,
+  Send, Settings2, ShieldCheck, Truck, Users, Wallet, X,
 } from 'lucide-react';
 import '@fontsource/ibm-plex-sans-arabic/arabic-400.css';
 import '@fontsource/ibm-plex-sans-arabic/arabic-500.css';
@@ -21,6 +21,7 @@ import './studio-theme.css';
 import './rukn-motion.css';
 import OrderForm from './OrderForm';
 import InventoryPage from './InventoryPage';
+import ActivityChart from './ActivityChart';
 import CopyButton from './CopyButton';
 import NotificationsPanel from './NotificationsPanel';
 import DailyReviewPanel from './DailyReviewPanel';
@@ -39,6 +40,7 @@ import { dashboardMetrics, filterOrders, sortOrders, weeklyOrderActivity, type O
 import { ApiError, api, getActingAsAgent, login, loginAgent, logout, money, orderNumber, orderTotal, session, setActingAsAgent, type Actor, type AgentSummary, type Bootstrap, type NotificationRecord, type Order, type OrderInput, type OrderStatus, type Package, type Settings } from './api';
 import { localPhone } from '../../shared/phone.mjs';
 import './rukn-sand.css';
+import './rukn-rhythm.css';
 
 type View = 'overview' | 'attention' | 'orders' | 'shipping' | 'inventory' | 'wallet' | 'team' | 'settings';
 const statusText: Record<OrderStatus, string> = {
@@ -264,8 +266,6 @@ function App() {
   const smsCreditFailures = data.orders.filter((order) => (order.confirmationSms === 'failed' && order.confirmationSmsError === 'InsufficientCredit') || (order.onWaySms === 'failed' && order.onWaySmsError === 'InsufficientCredit')).length;
   const uncertainSmsCount = data.orders.filter((order) => order.confirmationSms === 'unknown' || order.onWaySms === 'unknown').length;
   const weeklyActivity = useMemo(() => weeklyOrderActivity(data.orders), [data.orders]);
-  const weekTotal = weeklyActivity.reduce((total, day) => total + day.count, 0);
-  const weekPeak = Math.max(1, ...weeklyActivity.map((day) => day.count));
   const visible = useMemo(() => sortOrders(filterOrders(data.orders, filter, query), sort), [data.orders, filter, query, sort]);
   const shippingOrders = useMemo(() => sortOrders(filterOrders(data.orders.filter((o) => o.shipmentReference), 'all', query), sort), [data.orders, query, sort]);
   const batchOrders = useMemo(() => sortOrders(data.orders.filter((order) => selectedOrderIds.has(order.id)), sort), [data.orders, selectedOrderIds, sort]);
@@ -484,8 +484,8 @@ function App() {
           <section className="hero" aria-label="ملخص مساحة العمل">
             <div className="hero-copy">
               <div className="eyebrow"><span className="pulse-dot" /> مساحة عمل ركن <span className="hero-date">{today}</span></div>
-              <h1>أهلًا، {data.actor.name}.<br /><em>خلّينا نرتّب يومك.</em></h1>
-              <p>طلباتك، شحناتك، وحساباتك في مكان واحد.</p>
+              <h1>أهلًا، {data.actor.name}<br /><em>لوحة شغل اليوم</em></h1>
+              <p>تابع طلبياتك والشحن والمخزون من مكان واحد.</p>
               <button className="btn light" onClick={() => setFormOpen(true)}><Plus size={19} /> تسجيل طلب جديد <ArrowLeft size={18} /></button>
             </div>
             <div className="hero-summary" aria-label="حالة الطلبات الآن">
@@ -500,7 +500,7 @@ function App() {
           {uncertainSmsCount > 0 && <div className="notice attention" role="alert"><CircleAlert size={20} /><span><strong>حالة رسائل {uncertainSmsCount} طلب غير مؤكدة.</strong> {data.actor.role === 'admin' ? 'راجع سجل رِسالة قبل أي إعادة؛ قد تكون الرسائل وصلت.' : 'أبلغ المدير ليتحقق من سجل رِسالة قبل أي إعادة.'}</span><button onClick={() => navigate('orders')}>عرض الطلبات <ArrowLeft size={16} /></button></div>}
           {phoneSupported && !phoneEnabled && <div className="notice notification-invite"><Bell size={20} /><span><strong>تحديثات ركن توصلك على الهاتف.</strong> فعّل الإشعارات لتصلك الرسائل وتحديثات الطلبات حتى لو ركن مقفول.</span><button onClick={() => setNotificationsOpen(true)}>تفعيل الإشعارات <ArrowLeft size={16} /></button></div>}
           {data.actor.role === 'admin' && !data.resalaConfigured && <div className="notice"><MessageCircle size={20} /><span><strong>رسائل الزبائن تنتظر قوالب رسالة.</strong> أضف معرّفَي القالبين المعتمدين على الخادم لتبدأ الرسائل التلقائية.</span><button onClick={() => navigate('settings')}>التفاصيل <ArrowLeft size={16} /></button></div>}
-          <button type="button" className="btn ghost" onClick={() => navigate('inventory')}><Box size={17} /> عرض المخزون والتصنيع</button>
+          <button type="button" className="btn ghost rhythm-inventory-quick" onClick={() => navigate('inventory')}><Box size={17} /> عرض المخزون والتصنيع</button>
           <div className="section-heading"><div><span className="overline">ملخص الطلبات</span><h2>أرقامك بنظرة واحدة</h2></div><span className="muted">تتحدث تلقائيًا مع كل طلب</span></div>
           <div className="metric-grid">
             <Metric icon={ClipboardList} label="إجمالي الطلبات" value={String(metrics.total)} note="اضغط لعرض كل الطلبات" tone="teal" onClick={() => openOrders('all')} />
@@ -514,12 +514,7 @@ function App() {
               </button>)}
           </div>
         {data.actor.role === 'admin' && <DailyReviewPanel orders={data.orders} reviewedIds={data.dailyReviewedIds} date={data.dailyReviewDate} busy={busy} onOpen={setSelected} onReview={async (id) => { try { await action(() => api('reviewShipment', { id }), 'تم فحص الشحنة في درب السبيل وتسجيل مراجعتها اليوم'); } catch { /* action displays the error */ } }} />}
-          <section className="insights-panel" aria-labelledby="activity-title">
-            <div className="insights-copy"><span className="insights-kicker"><Sparkles size={16} /> نظرة على النشاط</span><h2 id="activity-title">حركة الطلبات</h2><p>عدد الطلبات المسجلة خلال آخر سبعة أيام حسب توقيت جهازك.</p><div className="insights-number"><strong>{weekTotal}</strong><small>طلب خلال ٧ أيام</small></div></div>
-            <div className="activity-chart" role="img" aria-label={`نشاط الطلبات خلال الأسبوع: ${weeklyActivity.map((day) => `${day.label}: ${day.count} طلب`).join('، ')}`}>
-              {weeklyActivity.map((day, index) => <div className="activity-day" key={index}><span className="activity-count">{day.count}</span><div className="activity-track"><div className={`activity-bar ${day.count === 0 ? 'is-zero' : ''}`} style={{ height: `${Math.max(0, Math.round(day.count / weekPeak * 100))}%` }} /></div><span className="activity-day-label">{day.label}</span></div>)}
-            </div>
-          </section>
+          <ActivityChart days={weeklyActivity} />
           <div className="dashboard-grid"><div className="panel"><div className="panel-head"><div><span className="overline">آخر النشاط</span><h2>أحدث الطلبات</h2></div><button className="text-button" onClick={() => navigate('orders')}>عرض الكل <ArrowLeft size={16} /></button></div>{data.orders.length ? <OrderList orders={data.orders.slice(0, 5)} onSelect={setSelected} compact /> : <Empty title="هنا تبدأ حكاية أول طلب" description="أضف الطلب القادم من فيسبوك أو إنستغرام، والباقي علينا." onClick={() => setFormOpen(true)} />}</div><div className="panel flow-panel"><div className="panel-head"><div><span className="overline">سير العمل</span><h2>رحلة الطلب</h2></div></div><div className="flow-list"><FlowStep icon={ClipboardList} title="تسجيل الطلب" text="أدخل بيانات الزبون والمنتج" active /><FlowStep icon={Truck} title="إنشاء الشحنة" text="إرسال مباشر لدرب السبيل" active={Boolean(data.settings.serviceId)} /><FlowStep icon={MessageCircle} title="رسالة التأكيد" text="إشعار للزبون عبر رسالة" active={data.resalaConfigured} /><FlowStep icon={Send} title="في الطريق" text="تحديث تلقائي ورسالة ثانية" active={data.resalaConfigured} last /></div>{data.actor.role === 'admin' && <button className="flow-action" onClick={() => navigate('settings')}>إعدادات الربط <ArrowUpLeft size={17} /></button>}</div></div>
         </>}
 
@@ -529,7 +524,7 @@ function App() {
         </>}
 
         {lastSyncedAt && view === 'orders' && <>
-          <PageTitle overline="إدارة الطلبات" title="طلباتك كلها، بوضوح." description="ابحث ورتّب الطلبات، وافتح أي طلب لنسخ بياناته أو متابعة شحنته." action={() => setFormOpen(true)} />
+          <PageTitle overline="إدارة الطلبات" title="الطلبيات" description="ابحث ورتّب الطلبات، وافتح أي طلب لنسخ بياناته أو متابعة شحنته." action={() => setFormOpen(true)} />
           <div className="panel list-panel">
             <div className="list-toolbar">
               {data.actor.role === 'admin' && <button className="btn ghost" onClick={async () => { try { setTrash(await api<Order[]>('trash')); } catch { setToast('تعذر فتح المحذوفات'); } }}>المحذوفات</button>}
@@ -584,7 +579,7 @@ function App() {
       {([
         ['overview', LayoutDashboard, 'الرئيسية'], ['orders', ClipboardList, 'الطلبات'],
         ['create', Plus, 'طلب جديد'],
-        ...(data.actor.role === 'admin' ? [['team', Users, 'الفريق']] as const : [['wallet', Wallet, 'محفظتي']] as const), ['settings', Settings2, 'حسابي'],
+        ...(data.actor.role === 'admin' ? [['team', Users, 'الفريق']] as const : [['wallet', Wallet, 'محفظتي']] as const), ['inventory', Box, 'المخزون'],
       ] as const).map(([key, Icon, label]) =>
         <button type="button" key={key} className={`${!notificationsOpen && view === key ? 'active' : ''} ${key === 'create' ? 'tab-create' : ''}`} aria-current={view === key ? 'page' : undefined} onClick={() => key === 'create' ? setFormOpen(true) : navigate(key)}>
           <Icon size={21} strokeWidth={1.8} aria-hidden="true" />

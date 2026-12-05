@@ -34,3 +34,7 @@ Rukn is a private Arabic RTL workspace for the shop owner and sales agents. The 
 ## Inventory dashboard
 
 Use a quiet summary of ready, in-production, low, and untracked stock. Every summary tile filters the same searchable SKU list. Use a common bar scale for the filtered rows, with text quantities so users can read the results without color. Keep orange shortage cues separate from the beige/brown brand palette. Independent references for dashboard hierarchy and operations overview: [INVENZO](https://www.behance.net/gallery/243159739/INVENZO-Inventory-Management-Dashboard) and [Materio](https://www.behance.net/gallery/242678675/Materio-Supply-Inventory-Management-Dashboard).
+
+## Mobile navigation and charts
+
+Keep Inventory in mobile navigation in place of Account; Account remains under Settings in the main menu. Use accessible RTL reading order, and body typography that does not apply tracking to Arabic script. The daily activity chart and delivery breakdown use actual data with tap/keyboard controls, clear quantities, and short optional motion. RTL navigation reference: [Mobile App Design for Right-to-Left Languages](https://www.behance.net/gallery/151203715/Mobile-App-Design-for-Right-to-Left-Languages).
