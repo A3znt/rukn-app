@@ -5,6 +5,12 @@ import { binding, ordersStore as getCloudflareStore } from './runtime.mjs';
 import { carrierEvent, createAdminNotification, createCarrierNotification, createRecipientNotification } from './notifications.mjs';
 import { recentDuplicate } from './customer-history.mjs';
 import { allocateOrderCode } from './order-codes.mjs';
+import { signalCarrierChange } from './carrier-sync-state.mjs';
+
+async function markCarrierChange(order) {
+  try { await signalCarrierChange(order); }
+  catch { console.error('Could not send carrier revision'); }
+}
 
 const DARB_BASE = 'https://v2.sabil.ly';
 const RESALA_BASE = 'https://dev.resala.ly/api/v1';
@@ -190,6 +196,11 @@ export async function darb(method, path, body) {
     const issue = result.messages?.[0];
     const error = new Error(`${issue?.message || `Darb HTTP ${response.status}`}${issue?.location ? ` (${issue.location})` : ''}`);
     error.status = response.status;
+    if (response.status === 429) {
+      const header = response.headers.get('Retry-After') || '';
+      const retry = /^\d{1,8}$/.test(header) ? Date.now() + Number(header) * 1000 : Date.parse(header);
+      if (Number.isFinite(retry)) error.retryAt = retry;
+    }
     throw error;
   }
   return result.data;
@@ -714,16 +725,17 @@ export async function removeOrder(id) {
     darbStatus: record ? 'deleted' : 'already_deleted', shippingError: '' });
 }
 
-export async function syncOrder(id, { requireFound = false } = {}) {
+export async function syncOrder(id, { requireFound = false, requireStatus = false } = {}) {
   const entry = await readOrder(id);
-  if (!entry?.data?.shipmentReference || entry.data.deletedAt || entry.data.carrierDeletedAt || entry.data.status === 'attention') return entry?.data || null;
+  if (!entry?.data?.shipmentReference || entry.data.deletedAt || entry.data.carrierDeletedAt || (entry.data.status === 'attention' && entry.data.darbStatus !== 'not_found')) return entry?.data || null;
   const record = await findStoredShipment(entry.data);
   const status = String(record?.status || '');
   if (!record) {
     if (requireFound) throw new Error('تعذر العثور على الشحنة في درب السبيل. لم نعتبرها مُراجَعة.');
     if (entry.data.darbStatus === 'not_found') return entry.data;
     const updated = await updateOrder(id, { status: 'attention', darbStatus: 'not_found',
-      shippingError: 'لم تعد الشحنة موجودة في درب السبيل. يمكنك حذف سجل الطلب من ركن بعد التحقق.' });
+      shippingError: 'لم تعد الشحنة موجودة في درب السبيل. يمكنك حذف سجل الطلب من ركن بعد التحقق.' }, entry.etag);
+    await markCarrierChange(updated);
     try {
       await createAdminNotification(`missing-shipment:${id}`, { kind: 'order_attention', orderId: id,
         title: `شحنة غير موجودة للطلب ${updated.orderNumber || orderNumberFromId(id)}`,
@@ -732,7 +744,7 @@ export async function syncOrder(id, { requireFound = false } = {}) {
     return updated;
   }
   if (!status) {
-    if (requireFound) throw new Error('درب السبيل لم يرجع حالة الشحنة. لم نعتبرها مُراجَعة.');
+    if (requireFound || requireStatus) throw new Error('درب السبيل لم يرجع حالة الشحنة. لم نعتبرها مُراجَعة.');
     return entry.data;
   }
   const latest = (await readOrder(id))?.data;
@@ -759,9 +771,16 @@ export async function syncOrder(id, { requireFound = false } = {}) {
   else if (event?.kind === 'returned') updates.status = 'returned';
   else if (status.toLowerCase() === 'processing') updates.status = 'processing';
   else if (isOnWayStatus(status) && latest.status !== 'on_way') updates.status = 'on_way';
-  else if (status.toLowerCase() === 'pending' && ['postponed', 'delivery_failed', 'processing'].includes(latest.status)) updates.status = 'confirmed';
+  else if (status.toLowerCase() === 'pending' && (latest.darbStatus === 'not_found' || ['postponed', 'delivery_failed', 'processing'].includes(latest.status))) updates.status = 'confirmed';
   else if (isDeliveredStatus(status)) updates.status = 'delivered';
   else if (status.toLowerCase() === 'returned') updates.status = 'returned';
+  if (latest.darbStatus === 'not_found') {
+    if (!updates.status) {
+      if (requireStatus) throw new Error('وجد ركن الشحنة، لكن حالتها غير معروفة.');
+      return latest;
+    }
+    updates.shippingError = '';
+  }
   if (updates.status === latest.status) delete updates.status;
   if (!event && latest.carrierReason && updates.status) updates.carrierReason = '';
   if (!Object.keys(updates).length) {
@@ -776,6 +795,7 @@ export async function syncOrder(id, { requireFound = false } = {}) {
     return (await readOrder(id))?.data;
   }
   const saved = await updateOrder(id, updates, entry.etag);
+  await markCarrierChange(saved);
   if (event && (updates.status || updates.carrierReason !== undefined)) {
     try { await createCarrierNotification({ ...latest, ...updates }, event); }
     catch (error) { console.error(JSON.stringify({ event: 'notification_failed', message: String(error) })); }

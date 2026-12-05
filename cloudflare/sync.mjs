@@ -1,3 +1,4 @@
+import { saveSyncReport, syncReport } from './carrier-sync-state.mjs';
 import { env, listOrders, resalaReady, sendStageSms, settings, syncOrder, syncSmsDelivery, updateOrder } from './core.mjs';
 import { maybeSendMorningDigest } from './daily-review.mjs';
 import { createAdminNotification } from './notifications.mjs';
@@ -5,7 +6,12 @@ import { createAdminNotification } from './notifications.mjs';
 export default async function handler() {
   if (!env('APP_TOKEN')) return;
   const config = await settings();
+  const startedAt = new Date().toISOString();
   const orders = await listOrders();
+  const previous = await syncReport();
+  const retryAt = Date.parse(previous?.retryAfter || '');
+  const stats = { startedAt, attempted:0, succeeded:0, failed:0, skipped:0, rateLimited:retryAt > Date.now(),
+    retryAfter:retryAt > Date.now() ? new Date(retryAt).toISOString() : '' };
   async function syncOne(order) {
     try {
       if (order.deletedAt) return;
@@ -26,7 +32,20 @@ export default async function handler() {
           await updateOrder(order.id, { [field]: 'unknown' });
         }
       }
-      if (order.shipmentReference && !order.carrierDeletedAt && order.status !== 'attention') await syncOrder(order.id);
+      if (order.shipmentReference && !order.carrierDeletedAt && (order.status !== 'attention' || order.darbStatus === 'not_found')) {
+        if (stats.rateLimited) { stats.skipped++; return; }
+        stats.attempted++;
+        try { await syncOrder(order.id, { requireFound: false, requireStatus: true }); stats.succeeded++; }
+        catch (error) {
+          stats.failed++;
+          if (error?.status === 429) {
+            stats.rateLimited = true;
+            const retry = Math.max(Date.parse(stats.retryAfter) || 0, Math.min(error.retryAt || 0, Date.now() + 24 * 60 * 60_000));
+            if (retry > Date.now()) stats.retryAfter = new Date(retry).toISOString();
+          }
+          throw error;
+        }
+      }
       if (config.autoMessages && resalaReady() && order.confirmationSms === 'needs_key' && order.shipmentReference) {
         await sendStageSms(order.id, 'confirmation');
       }
@@ -41,6 +60,8 @@ export default async function handler() {
   for (let index = 0; index < orders.length; index += 6) {
     await Promise.all(orders.slice(index, index + 6).map(syncOne));
   }
+  try { await saveSyncReport({ ...stats, finishedAt:new Date().toISOString() }); }
+  catch { console.error('Could not save carrier sync report'); }
   try { await maybeSendMorningDigest(); }
   catch (error) { console.error('Morning digest failed', error instanceof Error ? error.message : error); }
 }

@@ -1,3 +1,5 @@
+import { carrierRevision, syncReport } from './carrier-sync-state.mjs';
+import { carrierHistory } from './carrier-history.mjs';
 import { listStock, saveStock } from './inventory.mjs';
 import { canCorrectShipment } from '../shared/shipment-recovery.mjs';
 import { removeOrder, createOrder, darb, editPendingShipment, ensureValidCollection, env, json, linkShipmentReference, listDeliveryLocations, listOrders, listWarehouseProducts, quoteOrder, readOrder, resalaReady, retryShipment, sameOrigin, shippingComponents, syncSmsDelivery, sendPostponementSms,
@@ -39,6 +41,7 @@ export default async function handler(request) {
   try {
     switch (input.action) {
       case 'bootstrap': {
+        const shippingRevision = await carrierRevision(actor.id);
         const allOrders = await listOrders();
         const orders = isAdmin ? allOrders : allOrders.filter((order) => order.agentId === actor.id || order.createdById === actor.id);
         const assignedOrders = isAdmin ? allOrders : allOrders.filter((order) => order.agentId === actor.id);
@@ -50,7 +53,7 @@ export default async function handler(request) {
           commissionAmount: Number(order.commissionAmount || 0), commissionEarnedAt: order.commissionEarnedAt || '',
           commissionPaidAt: order.commissionPaidAt || '',
         }));
-        return json({ ok: true, data: { actor, orders: orders.filter(o => !o.deletedAt), settings: await settings(), resalaConfigured: resalaReady(),
+        return json({ ok: true, data: { actor, shippingRevision, shippingReport: isAdmin ? await syncReport() : null, orders: orders.filter(o => !o.deletedAt), settings: await settings(), resalaConfigured: resalaReady(),
           notifications: await listNotifications(actor.id), vapidPublicKey: env('VAPID_PUBLIC_KEY'),
           agents: agents.map((agent) => ({ ...publicAgent(agent), ...commissionSummary(allOrders.filter((order) => order.agentId === agent.id)) })),
           commission: commissionSummary(assignedOrders), walletEntries,
@@ -65,6 +68,13 @@ export default async function handler(request) {
         return json({ ok: true, data: await markAllNotificationsRead(actor.id) });
       case 'notifications':
         return json({ ok: true, data: await listNotifications(actor.id) });
+      case 'shippingPulse':
+        return json({ ok: true, data: { shippingRevision: await carrierRevision(actor.id), shippingReport: isAdmin ? await syncReport() : null,
+          notifications: await listNotifications(actor.id) } });
+      case 'carrierHistory': {
+        const { data } = await requireOwnOrder(input.id);
+        return json({ ok: true, data: await carrierHistory(data) });
+      }
       case 'testPhonePush':
         return json({ ok: true, data: await testPhonePush(actor.id) });
       case 'savePushSubscription':

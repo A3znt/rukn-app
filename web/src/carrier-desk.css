@@ -1,0 +1,12 @@
+.carrier-desk{display:grid;grid-template-columns:auto 1fr;gap:10px 14px;align-items:start;padding:16px 19px;background:#fbf2e8;border:1px solid #e2d0c0;border-radius:19px 19px 7px 19px;color:#543e32;margin-bottom:15px}
+.carrier-desk.has-issues{border-inline-start:4px solid #a96d37}
+.carrier-desk h2,.carrier-history h4{margin:0;font-size:17px}.carrier-desk p{margin:3px 0;font-size:13px}
+.carrier-desk-icon{display:grid;place-items:center;background:#efdfcf;border-radius:10px;width:39px;height:39px}
+.carrier-desk dl{grid-column:2;display:flex;gap:12px;flex-wrap:wrap;margin:4px 0 0}
+.carrier-desk dl>div{padding:7px 10px;border-radius:8px;background:#fffaf2}.carrier-desk dt{font-size:11px}.carrier-desk dd{margin:0;font-weight:700;font-size:13px}
+.carrier-history{margin:12px 0; padding:12px;border-radius:13px;border:1px solid #e2d0c0;background:#faf1e6}
+.carrier-history-head,.carrier-history h4{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.carrier-history-head{justify-content:space-between}.carrier-history h4{font-size:14px}.carrier-history ol{list-style:none;padding:0;margin:10px 0 0}
+.carrier-history li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px;align-items:center;border-top:1px solid #e4d6c7;padding:7px 2px;font-size:12px}
+.carrier-history time,.carrier-history small{color:#605148}
+@media(max-width:380px){.carrier-history li{grid-template-columns:auto 1fr}.carrier-history li :is(time,small){grid-column:2}.carrier-desk dl{grid-column:1/-1}}
