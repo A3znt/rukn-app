@@ -4,8 +4,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   ArrowDownLeft, ArrowLeft, ArrowUpLeft, Bell, Box, Check, CheckCheck, ChevronLeft,
-  Camera, CircleAlert, ClipboardList, Clock3, CreditCard, Download, LayoutDashboard,
-  LockKeyhole, LogOut, MapPin, Menu, MessageCircle, PackageCheck, Phone, Plus, RefreshCw, Search,
+  Camera, CircleAlert, ClipboardList, Clock3, CreditCard, Download, House, ListTodo,
+  LockKeyhole, LogOut, MapPin, Menu, MessageCircle, PackageCheck, Phone, Plus, RefreshCw, Search, Warehouse,
   Send, Settings2, ShieldCheck, Truck, Users, Wallet, X,
 } from 'lucide-react';
 import '@fontsource/ibm-plex-sans-arabic/arabic-400.css';
@@ -44,8 +44,20 @@ import { ApiError, api, getActingAsAgent, login, loginAgent, logout, money, orde
 import { localPhone } from '../../shared/phone.mjs';
 import './rukn-sand.css';
 import './rukn-rhythm.css';
+import './rukn-workbench.css';
 
 type View = 'overview' | 'attention' | 'orders' | 'shipping' | 'inventory' | 'wallet' | 'team' | 'settings';
+const navigation = {
+  overview: { icon: House, label: 'نظرة عامة', short: 'الرئيسية' },
+  orders: { icon: ClipboardList, label: 'الطلبات', short: 'الطلبات' },
+  attention: { icon: ListTodo, label: 'تحتاج إجراء', short: 'المتابعة' },
+  shipping: { icon: Truck, label: 'الشحن والتوصيل', short: 'الشحن' },
+  inventory: { icon: Warehouse, label: 'المخزون والتصنيع', short: 'المخزون' },
+  team: { icon: Users, label: 'المندوبات', short: 'الفريق' },
+  wallet: { icon: Wallet, label: 'محفظتي', short: 'محفظتي' },
+  settings: { icon: Settings2, label: 'الإعدادات', short: 'الإعدادات' },
+} satisfies Record<View, { icon: typeof Box; label: string; short: string }>;
+
 const statusText: Record<OrderStatus, string> = {
   creating: 'جاري إنشاء الشحنة', confirmed: 'قيد التجهيز', processing: 'قيد المعالجة', on_way: 'في الطريق', postponed: 'مؤجل', delivery_failed: 'تعذّر التوصيل', delivered: 'تم التسليم',
   returned: 'مرتجع', cancelled: 'ملغي', attention: 'يحتاج مراجعة',
@@ -76,6 +88,13 @@ function App() {
   const [customerHistoryOpen, setCustomerHistoryOpen] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuTriggerRef = useRef<HTMLButtonElement>(null);
+  const mobileMenuRef = useRef<HTMLElement>(null);
+  const closeMenu = () => { setMenuOpen(false); menuTriggerRef.current?.focus(); };
+  useEffect(() => {
+    const menu = mobileMenuRef.current;
+    if (menuOpen) (menu?.querySelector<HTMLElement>('[aria-current="page"]') || menu?.querySelector<HTMLElement>('.side-nav button'))?.focus();
+  }, [menuOpen]);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [phoneEnabled, setPhoneEnabled] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -261,7 +280,7 @@ function App() {
       else if (trash) setTrash(null);
       else if (notificationsOpen) setNotificationsOpen(false);
       else if (selected) setSelected(null);
-      else if (menuOpen) setMenuOpen(false);
+      else if (menuOpen) { setMenuOpen(false); menuTriggerRef.current?.focus(); }
     };
     window.addEventListener('keydown', onEscape);
     return () => window.removeEventListener('keydown', onEscape);
@@ -465,18 +484,33 @@ function App() {
   if (authenticated === null) return <div className="loading-screen"><span className="brand-mark"><img src="/rukn-logo.png" alt="ركن" /></span>{authError ? <><CircleAlert size={24} /><p role="alert">{authError}</p><button className="btn primary" onClick={() => void checkSession()}>إعادة المحاولة</button></> : <><div className="spinner" /><p>جاري تجهيز مساحة عملك…</p></>}</div>;
   if (!authenticated) return <Login onLogin={async (mode, token, username) => { if (mode === 'admin') await login(token); else await loginAgent(username, token); const actor = await session(); if (!actor) throw new Error('تعذر التحقق من الجلسة.'); refreshRequest.current += 1; setData(emptyBootstrap(actor)); setLastSyncedAt(null); setSyncError(''); setAuthenticated(true); void refresh().catch(() => {}); }} />;
 
+  const sidebarGroups: { title: string; keys: View[] }[] = [
+    { title: 'العمليات اليومية', keys: ['overview', 'orders', 'attention', 'shipping', 'inventory'] },
+    { title: 'الحساب', keys: [data.actor.role === 'admin' ? 'team' : 'wallet', 'settings'] },
+  ];
+  const mobileDestinations: (View | 'create')[] = [
+    'overview', 'orders', 'create', data.actor.role === 'admin' ? 'attention' : 'wallet', 'inventory',
+  ];
+  const CurrentIcon = navigation[view].icon;
+
   return <div className="app-shell">
     <a className="skip-link" href="#rukn-main">تخطّي القائمة إلى المحتوى</a>
-    {menuOpen && <button className="mobile-scrim" aria-label="إغلاق القائمة" onClick={() => setMenuOpen(false)} />}
-    <aside className={`sidebar ${menuOpen ? 'open' : ''}`}>
+    {menuOpen && <button className="mobile-scrim" aria-label="إغلاق القائمة" onClick={closeMenu} />}
+    <aside id="workspace-menu" ref={mobileMenuRef} className={`sidebar ${menuOpen ? 'open' : ''}`}>
       <div className="sidebar-brand"><div className="brand-mark"><img src="/rukn-logo.png" alt="" /></div><div><strong>ركن</strong><small>إدارة الطلبات</small></div></div>
       <div className="workspace-label">مساحة العمل <span>{data.actor.role === 'admin' ? 'الإدارة' : 'المندوبات'}</span></div>
       <nav className="side-nav" aria-label="التنقل الرئيسي">
-        <p>القائمة الرئيسية</p>
-        {([
-          ['overview', LayoutDashboard, 'نظرة عامة'], ['attention', CircleAlert, 'تحتاج إجراء'], ['orders', ClipboardList, 'الطلبات'],
-          ['shipping', Truck, 'الشحن والتوصيل'], ['inventory', Box, 'المخزون والتصنيع'], ...(data.actor.role === 'admin' ? [['team', Users, 'المندوبات']] as const : [['wallet', Wallet, 'محفظتي']] as const), ['settings', Settings2, 'الإعدادات'],
-        ] as const).map(([key, Icon, label]) => <button type="button" key={key} className={view === key ? 'active' : ''} aria-current={view === key ? 'page' : undefined} onClick={() => navigate(key)}><Icon size={19} strokeWidth={1.9} /><span>{label}</span>{key === 'orders' && <b>{metrics.total}</b>}{key === 'attention' && lastSyncedAt && <b>{actionQueue.length}</b>}</button>)}
+        {sidebarGroups.map(({ title, keys }) => <div className="nav-group" key={title} role="group" aria-label={title}>
+          <p>{title}</p>
+          {keys.map((key) => {
+            const { icon: Icon, label } = navigation[key];
+            const badge = key === 'orders' ? metrics.total : key === 'attention' && lastSyncedAt && actionQueue.length > 0 ? actionQueue.length : null;
+            return <button type="button" key={key} className={view === key ? 'active' : ''} aria-current={view === key ? 'page' : undefined} onClick={() => { if (menuOpen) closeMenu(); navigate(key); }}>
+              <span className="nav-glyph" aria-hidden="true"><Icon size={18} strokeWidth={1.9} /></span>
+              <span className="nav-label">{label}</span>{badge !== null && <b>{badge}</b>}
+            </button>;
+          })}
+        </div>)}
       </nav>
       <div className="sidebar-bottom">
         <div className="sidebar-tip"><RefreshCw size={18} /><strong>مزامنة تلقائية</strong><span>تُراجع حالات الشحن كل خمس دقائق.</span></div>
@@ -485,7 +519,7 @@ function App() {
     </aside>
 
     <main className="main" id="rukn-main">
-      <header className="topbar"><div className="topbar-right"><button className="icon-button menu-button" aria-label="القائمة" onClick={() => setMenuOpen(true)}><Menu size={22} /></button><div className="breadcrumb">مساحة العمل <ChevronLeft size={15} /> <b>{view === 'overview' ? 'نظرة عامة' : view === 'attention' ? 'تحتاج إجراء' : view === 'orders' ? 'الطلبات' : view === 'shipping' ? 'الشحن والتوصيل' : view === 'inventory' ? 'المخزون والتصنيع' : view === 'wallet' ? 'محفظتي' : view === 'team' ? 'المندوبات' : 'الإعدادات'}</b></div></div><div className="topbar-left"><button type="button" className="notification-trigger" aria-label={`الإشعارات، ${unreadNotifications} غير مقروء`} title="الإشعارات" onClick={() => setNotificationsOpen(true)}><Bell size={20} />{unreadNotifications > 0 && <span className="notification-badge">{unreadNotifications}</span>}</button><span className={`sync-time ${syncError ? 'has-error' : ''}`} role="status">{syncError ? 'تعذر التحديث' : lastSyncedAt ? `آخر تحديث ${lastSyncedAt.toLocaleTimeString('ar-LY', { hour: 'numeric', minute: '2-digit' })}` : 'جاري تحميل البيانات'}</span><button type="button" className="sync-button" aria-label="تحديث الطلبات" title="تحديث الطلبات" disabled={refreshing} onClick={() => void refresh().catch(() => {})}><RefreshCw size={16} className={refreshing ? 'spin' : ''} /><span>تحديث</span></button><span className="date-pill"><Clock3 size={15} />{today}</span><span className="top-avatar">{data.actor.name.slice(0, 1)}</span></div></header>
+      <header className="topbar"><div className="topbar-right"><button ref={menuTriggerRef} className="icon-button menu-button" type="button" aria-label="القائمة" aria-controls="workspace-menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}><Menu size={21} aria-hidden="true" /></button><div className="breadcrumb"><span className="nav-glyph" aria-hidden="true"><CurrentIcon size={17} strokeWidth={1.9} /></span><span className="breadcrumb-parent">مساحة العمل</span><ChevronLeft className="breadcrumb-divider" size={14} aria-hidden="true" /><b>{navigation[view].label}</b></div></div><div className="topbar-left"><button type="button" className="notification-trigger" aria-label={`الإشعارات، ${unreadNotifications} غير مقروء`} title="الإشعارات" onClick={() => setNotificationsOpen(true)}><Bell size={20} />{unreadNotifications > 0 && <span className="notification-badge">{unreadNotifications}</span>}</button><span className={`sync-time ${syncError ? 'has-error' : ''}`} role="status">{syncError ? 'تعذر التحديث' : lastSyncedAt ? `آخر تحديث ${lastSyncedAt.toLocaleTimeString('ar-LY', { hour: 'numeric', minute: '2-digit' })}` : 'جاري تحميل البيانات'}</span><button type="button" className="sync-button" aria-label="تحديث الطلبات" title="تحديث الطلبات" disabled={refreshing} onClick={() => void refresh().catch(() => {})}><RefreshCw size={16} className={refreshing ? 'spin' : ''} /><span>تحديث</span></button><span className="date-pill"><Clock3 size={15} />{today}</span><span className="top-avatar">{data.actor.name.slice(0, 1)}</span></div></header>
       <div className="content" data-rukn-view={view}>
         {actingAs && <div className="acting-as-banner" role="status"><span>أنت داخل حساب {data.actor.name} بصلاحيات المندوبة.</span><button type="button" onClick={() => void returnToAdmin()}>العودة إلى الإدارة</button></div>}
         {syncError && <div className="sync-warning" role="alert"><CircleAlert size={19} /><span>تعذر تحديث البيانات: {syncError}. {lastSyncedAt ? 'قد تكون الأرقام قديمة.' : 'لم يتم تحميل الطلبات بعد.'}</span><button type="button" disabled={refreshing} onClick={() => void refresh().catch(() => {})}>إعادة المحاولة</button></div>}
@@ -587,15 +621,17 @@ function App() {
       </div>
     </main>
     <nav className="bottom-tabs" aria-label="التنقل السريع">
-      {([
-        ['overview', LayoutDashboard, 'الرئيسية'], ['orders', ClipboardList, 'الطلبات'],
-        ['create', Plus, 'طلب جديد'],
-        ...(data.actor.role === 'admin' ? [['team', Users, 'الفريق']] as const : [['wallet', Wallet, 'محفظتي']] as const), ['inventory', Box, 'المخزون'],
-      ] as const).map(([key, Icon, label]) =>
-        <button type="button" key={key} className={`${!notificationsOpen && view === key ? 'active' : ''} ${key === 'create' ? 'tab-create' : ''}`} aria-current={view === key ? 'page' : undefined} onClick={() => key === 'create' ? setFormOpen(true) : navigate(key)}>
-          <Icon size={21} strokeWidth={1.8} aria-hidden="true" />
-          <span>{label}</span>
-        </button>)}
+      {mobileDestinations.map((key) => {
+        if (key === 'create') return <button type="button" key={key} className="tab-create" onClick={() => setFormOpen(true)}>
+          <span className="nav-glyph" aria-hidden="true"><Plus size={22} strokeWidth={2.3} /></span><span>طلب جديد</span>
+        </button>;
+        const { icon: Icon, short } = navigation[key];
+        const hasAttention = key === 'attention' && lastSyncedAt && actionQueue.length > 0;
+        return <button type="button" key={key} className={!notificationsOpen && view === key ? 'active' : ''} aria-current={!notificationsOpen && view === key ? 'page' : undefined}
+          aria-label={hasAttention ? `المتابعة: ${actionQueue.length} طلب يحتاج إجراء` : undefined} onClick={() => navigate(key)}>
+          <span className="nav-glyph" aria-hidden="true"><Icon size={20} strokeWidth={1.9} />{hasAttention && <span className="tab-attention-dot" />}</span><span>{short}</span>
+        </button>;
+      })}
     </nav>
     {trash && <div className="confirm-layer"><section className="confirm-card" role="dialog" aria-modal="true" aria-label="المحذوفات" style={{maxHeight:'85dvh',overflow:'auto'}}><h3>المحذوفات</h3>{!trash.length && <p>لا توجد طلبات محذوفة</p>}{trash.map(o => <p key={o.id}>{o.customer} · {orderNumber(o)} {o.darbStatus === 'not_found' ? ' · لم يعثر درب السبيل على المرجع' : o.carrierDeletedAt ? ' · حُذفت الشحنة من درب السبيل' : o.shipmentReference ? ' · حُذف السجل محليًا فقط' : ''} {o.shipmentReference && !o.carrierDeletedAt && <button className="btn ghost" disabled={busy} onClick={async () => { if (!window.confirm('حذف الشحنة نهائيًا من درب السبيل؟')) return; try { await action(() => api('deleteOrder', {id:o.id}), 'حُذفت الشحنة'); setTrash(await api<Order[]>('trash')); } catch { /* toast */ } }}>حذف من درب السبيل</button>} <button className="btn ghost" disabled={busy} onClick={async () => { try { await action(() => api('restoreOrder', { id:o.id }), 'تمت استعادة الطلب'); setTrash(trash.filter(row => row.id !== o.id)); } catch { /* toast */ } }}>استعادة السجل</button></p>)}<button className="btn primary" onClick={() => setTrash(null)}>إغلاق</button></section></div>}
     {customerHistoryOpen && <CustomerHistoryPanel onClose={() => setCustomerHistoryOpen(false)} />}

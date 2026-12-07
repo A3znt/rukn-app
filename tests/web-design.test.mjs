@@ -20,14 +20,20 @@ test('mobile navigation exposes current page and all account-appropriate destina
   const source = await read('web/src/main.tsx');
   assert.match(source, /className="bottom-tabs" aria-label="التنقل السريع"/);
   assert.match(source, /aria-current=\{view === key \? 'page' : undefined\}/);
-  assert.match(source, /\['overview', LayoutDashboard/);
-  assert.match(source, /\['orders', ClipboardList/);
-  assert.match(source, /\['shipping', Truck/);
-  assert.match(source, /data\.actor\.role === 'admin'/);
-  const mobile = source.split('className="bottom-tabs"')[1]?.split('</nav>')[0] || '';
-  assert.match(mobile, /\['inventory', Box, 'المخزون'\]/);
-  assert.doesNotMatch(mobile, /\['settings'/);
-  assert.match(source, /\['settings', Settings2, 'الإعدادات'\]/);
+  assert.match(source, /overview: \{ icon: House/);
+  assert.match(source, /orders: \{ icon: ClipboardList/);
+  assert.match(source, /shipping: \{ icon: Truck/);
+  assert.match(source, /inventory: \{ icon: Warehouse/);
+  assert.match(source, /settings: \{ icon: Settings2/);
+  const mobile = source.split('const mobileDestinations:')[1]?.split('];')[0] || '';
+  assert.match(mobile, /'overview', 'orders', 'create'/);
+  assert.match(mobile, /data\.actor\.role === 'admin' \? 'attention' : 'wallet'/);
+  assert.match(mobile, /'inventory'/);
+  assert.doesNotMatch(mobile, /'settings'/);
+  assert.match(source, /aria-controls="workspace-menu" aria-expanded=\{menuOpen\}/);
+  const css = await read('web/src/rukn-workbench.css');
+  assert.match(css, /sidebar:not\(\.open\) \{ visibility:hidden/);
+  assert.match(css, /prefers-reduced-motion:reduce/);
 });
 
 test('standalone web app colors match browser theme and refresh offline cache', async () => {
