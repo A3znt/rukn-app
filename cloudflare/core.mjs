@@ -722,6 +722,28 @@ export async function editPendingShipment(id, form, expectedVersion, isAdmin) {
     darbStatus: 'pending' }, entry.etag);
 }
 
+export async function deleteVerifiedPendingShipment(entry) {
+  const order = entry.data;
+  const record = await findStoredShipment(order, { confirmAbsence: true });
+  if (!record || record._id !== order.shipmentId || String(record.reference) !== order.shipmentReference) {
+    throw new Error('تعذّر تأكيد رقم الشحنة في درب السبيل. لم يُحذف الطلب.');
+  }
+  if (String(record.status || '').trim().toLowerCase() !== 'pending') {
+    throw new Error('الشحنة لم تعد قيد الانتظار في درب السبيل. حدّثي حالتها وراجعي المدير.');
+  }
+  const latest = await readOrder(order.id);
+  if (!latest || latest.etag !== entry.etag) throw new Error('تغيّر الطلب أثناء المراجعة. افتحي تفاصيله مجددًا.');
+  // One DELETE of the verified carrier ID. Never archive on a failed or ambiguous DELETE.
+  try { await darb('DELETE', '/api/local/shipments/' + record._id); }
+  catch { throw new Error('درب السبيل لم يؤكد الحذف. بقي سجل ركن كما هو؛ حدّثي حالة الشحنة قبل إعادة المحاولة.'); }
+  const now = new Date().toISOString();
+  const saved = await updateOrder(order.id, {
+    deletedAt: now, carrierDeletedAt: now, status: 'cancelled', darbStatus: 'deleted', shippingError: '',
+  }, entry.etag);
+  await markCarrierChange(saved);
+  return saved;
+}
+
 export async function removeOrder(id) {
   const entry = await readOrder(id);
   if (!entry) throw new Error('الطلب غير موجود.');
