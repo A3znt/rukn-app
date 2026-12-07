@@ -867,13 +867,25 @@ test('confirmed Darb deletion moves the order to Rukn trash without sending a mi
   try {
     await withContext({ DB: fakeD1(), APP_TOKEN: 'fixture', DARB_API_KEY: 'fixture', DARB_ACCOUNT_ID: 'fixture' }, async () => {
       const id = '11111111-1111-4111-8111-111111111111';
-      const order = { id, createdAt: '2026-11-23T00:00:00Z', orderNumber: '123456789012',
+      const agent = { id: 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa', name: 'fixture' };
+      const order = { id, agentId: agent.id, createdAt: '2026-11-23T00:00:00Z', orderNumber: '123456789012',
         status: 'delivered', darbStatus: 'delivered', paid: 350, commissionAmount: 15,
         commissionEarnedAt: '2026-11-24T00:00:00Z', shipmentReference: 'SH123456', shipmentId: 'aaaaaaaaaaaaaaaaaaaaaaaa' };
       await ordersStore().setJSON(`orders/${id}`, order);
+      await savePayoutProfile(agent.id,{method:'cash',accountHolder:'Fixture Agent'});
+      const request=await requestPayout(agent,[order]);
       const archived = await syncOrder(id, { requireFound: true });
       assert.ok(archived.deletedAt && archived.carrierDeletedAt);
       assert.equal(archived.darbStatus, 'already_deleted');
+      assert.ok(archived.carrierAutoArchivedAt);
+      assert.equal(financeSummary([archived]).collected,350);
+      assert.equal(financeSummary([archived]).activeOrders,0);
+      assert.equal(commissionSummary([archived]).due,15);
+      assert.equal(financeSummary([{...archived,status:'confirmed',paid:50}]).collected,50);
+      assert.deepEqual(eligibleCommissions([{...archived,carrierAutoArchivedAt:''}],agent.id),[]);
+      const payout=await completePayout(request.id,'FIXTURE-1', async key=>ordersStore().getWithMetadata('orders/'+key), updateOrder);
+      assert.equal(payout.status,'completed');
+      assert.equal(payout.paidAmount,15);
       for (const field of ['status', 'paid', 'commissionAmount', 'commissionEarnedAt', 'shipmentReference']) {
         assert.equal(archived[field], order[field]);
       }

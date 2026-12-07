@@ -19,7 +19,7 @@ export interface Order {
 }
 export interface Actor { role: 'admin' | 'agent'; id: string; name: string; username?: string; impersonatedByAdmin?: boolean }
 export interface CommissionSummary { assigned: number; delivered: number; earned: number; paid: number; due: number; paidThenReturned?: number }
-export interface WalletEntry { orderId: string; orderNumber?: string; customer: string; product: string; status: OrderStatus; createdAt: string; deletedAt: string; commissionAmount: number; commissionEarnedAt: string; commissionPaidAt: string }
+export interface WalletEntry { orderId: string; orderNumber?: string; customer: string; product: string; status: OrderStatus; createdAt: string; deletedAt: string; retainedCommission?: boolean; commissionAmount: number; commissionEarnedAt: string; commissionPaidAt: string }
 export interface AgentSummary extends CommissionSummary { id: string; name: string; username: string; enabled: boolean; createdAt: string }
 export interface Settings { serviceId: string; autoMessages: boolean }
 export interface NotificationRecord { id: string; agentId: string; orderId: string; kind: 'postponed' | 'delivery_failed' | 'cancelled' | 'returned' | 'manual' | 'new_order' | 'daily_digest' | 'order_attention' | 'sms_alert' | 'order_activity' | 'carrier_status' | 'payout_request' | 'payout_paid' | 'payout_cancelled'; title: string; body: string; reason: string; phone?: string; shipmentReference?: string; createdAt: string; readAt: string }

@@ -1,3 +1,4 @@
+import { canSettleOrderCommission } from './order-accounting.mjs';
 import { canCorrectShipment } from '../shared/shipment-recovery.mjs';
 import { confirmationFields } from '../shared/confirmation.mjs';
 import { createHmac, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
@@ -145,7 +146,7 @@ export async function updateOrder(id, change, expectedEtag) {
       throw new Error('لا يمكن نقل الطلب بعد استحقاق العمولة.');
     }
     if (change.commissionPaidAt && entry.data.commissionPaidAt) throw new Error('هذه العمولة مسجلة كمدفوعة بالفعل.');
-    if (change.commissionPaidAt && (entry.data.deletedAt || entry.data.status !== 'delivered' || !entry.data.commissionEarnedAt)) {
+    if (change.commissionPaidAt && !canSettleOrderCommission(entry.data)) {
       throw new Error('لا يمكن صرف العمولة قبل تسليم طلب نشط.');
     }
     if (change.status === 'creating' && entry.data.status !== 'attention') throw new Error('الطلب قيد المعالجة بالفعل.');
@@ -759,7 +760,7 @@ export async function syncOrder(id, { requireFound = false, requireStatus = fals
     // Keep money, commission, tracking and prior order status intact in Trash.
     // Compare the original version so a concurrent re-link cannot be archived.
     const archived = await updateOrder(id, {
-      deletedAt: now, carrierDeletedAt: now, darbStatus: 'already_deleted', shippingError: '',
+      deletedAt: now, carrierDeletedAt: now, carrierAutoArchivedAt: now, darbStatus: 'already_deleted', shippingError: '',
     }, entry.etag);
     await markCarrierChange(archived);
     return archived;

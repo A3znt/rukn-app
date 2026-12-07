@@ -10,7 +10,7 @@ const date = (value: string) => {
   const parsed = Date.parse(value);
   return Number.isFinite(parsed) ? new Intl.DateTimeFormat('ar-LY', { day: 'numeric', month: 'short', year: 'numeric' }).format(parsed) : '—';
 };
-const kind = (entry: WalletEntry): Exclude<Filter, 'all'> => entry.commissionPaidAt ? 'paid' : entry.status === 'delivered' && !entry.deletedAt && entry.commissionEarnedAt ? 'due' : 'pending';
+const kind = (entry: WalletEntry): Exclude<Filter, 'all'> => entry.commissionPaidAt ? 'paid' : entry.status === 'delivered' && (!entry.deletedAt || entry.retainedCommission) && entry.commissionEarnedAt ? 'due' : 'pending';
 
 export default function WalletPage({ entries, summary, orders, refreshing, onRefresh, onOpenOrder, profile, requests, busy, onSaveProfile, onRequestPayout, onCancelPayout }: Props) {
   const [filter, setFilter] = useState<Filter>('all');

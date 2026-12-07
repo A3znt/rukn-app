@@ -1,3 +1,4 @@
+import { canSettleOrderCommission } from './order-accounting.mjs';
 import { randomUUID } from 'node:crypto';
 import { ordersStore } from './runtime.mjs';
 import { createAdminNotification, createRecipientNotification } from './notifications.mjs';
@@ -7,8 +8,7 @@ const requestKey = (id) => `payout-request/${id}`;
 const clean = (value, max = 120) => String(value || '').trim().slice(0, max);
 
 export function eligibleCommissions(orders, agentId) {
-  return orders.filter((order) => order.agentId === agentId && order.status === 'delivered' &&
-    order.commissionEarnedAt && !order.commissionPaidAt && Number(order.commissionAmount) > 0);
+  return orders.filter((order) => order.agentId === agentId && canSettleOrderCommission(order));
 }
 
 export function validatePayoutProfile(input) {
@@ -74,7 +74,7 @@ export async function completePayout(id, transferReference, readOrder, updateOrd
   const currentOrders = await Promise.all(request.orderIds.map(async (orderId) => (await readOrder(orderId))?.data));
   const validOrders = currentOrders.every((order) => order && order.agentId === request.agentId &&
     ((order.commissionPaidAt && order.payoutRequestId === id) ||
-      (order.status === 'delivered' && order.commissionEarnedAt && !order.commissionPaidAt)));
+      canSettleOrderCommission(order)));
   if (!validOrders || currentOrders.reduce((sum, order) => sum + Number(order?.commissionAmount || 0), 0) !== request.amount) {
     throw new Error('تغيّر استحقاق إحدى الطلبيات. لا تسجّل الصرف؛ ألغِ طلب السحب ثم أنشئ طلبًا جديدًا بالمبلغ الصحيح.');
   }
@@ -90,7 +90,7 @@ export async function completePayout(id, transferReference, readOrder, updateOrd
     const order = orderEntry?.data;
     if (!order || order.agentId !== request.agentId) continue;
     if (order.commissionPaidAt && order.payoutRequestId === id) { count++; amount += Number(order.commissionAmount || 0); continue; }
-    if (order.commissionPaidAt || order.status !== 'delivered' || !order.commissionEarnedAt) continue;
+    if (!canSettleOrderCommission(order)) continue;
     const saved = await updateOrder(orderId, { commissionPaidAt: paidAt, payoutRequestId: id }, orderEntry.etag);
     if (saved.commissionPaidAt && saved.payoutRequestId === id) { count++; amount += Number(saved.commissionAmount || 0); }
   }
