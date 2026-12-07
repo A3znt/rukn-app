@@ -237,7 +237,7 @@ export default async function handler(request) {
         const stage = input.stage === 'onWay' ? 'onWay' : input.stage === 'postponed' ? 'postponed' : 'confirmation';
         const field = stage === 'onWay' ? 'onWaySms' : stage === 'postponed' ? 'postponementSms' : 'confirmationSms';
         if (!entry.data.shipmentReference || entry.data.carrierDeletedAt || entry.data.darbStatus === 'not_found') {
-          throw new Error('لا يمكن إرسال الرسالة؛ الشحنة غير موجودة حاليًا في درب السبيل.');
+          throw new Error('إرسال الرسالة موقوف حتى يتأكد ركن من حالة الشحنة.');
         }
         if (stage === 'onWay' && !['on_way', 'delivered'].includes(entry.data.status)) throw new Error('رسالة الطريق متاحة بعد خروج الشحنة للتوصيل.');
         if (stage === 'postponed' && (entry.data.status !== 'postponed' || !entry.data.carrierReason)) throw new Error('رسالة التأجيل تحتاج سببًا من درب السبيل.');
@@ -245,7 +245,8 @@ export default async function handler(request) {
         if (env('DARB_API_KEY')) {
           await syncOrder(input.id, { requireFound: true });
           entry = await requireOwnOrder(input.id);
-          if (entry.data.carrierDeletedAt || entry.data.darbStatus === 'not_found') throw new Error('لا يمكن إرسال الرسالة؛ الشحنة غير موجودة حاليًا في درب السبيل.');
+          if (entry.data.deletedAt || entry.data.carrierDeletedAt) throw new Error('نُقل الطلب إلى محذوفات ركن؛ لم تُرسل رسالة.');
+          if (entry.data.darbStatus === 'not_found') throw new Error('إرسال الرسالة موقوف حتى يتأكد ركن من حالة الشحنة.');
           if (stage === 'postponed' && (entry.data.status !== 'postponed' || !entry.data.carrierReason)) throw new Error('حالة الشحنة تغيرت أو سبب التأجيل غير متاح.');
         }
         if (stage === 'postponed') return json({ ok: true, data: await sendPostponementSms(input.id,

@@ -32,14 +32,15 @@ export default function ActionQueuePage({ entries, onOpen }: {
     {!visible.length ? <p className="action-queue-empty" role="status">{filter === 'all' ? 'ما فيش طلبيات تحتاج إجراء توا.' : 'ما فيش طلبيات في التصنيف هذا.'}</p> :
       <ul className="action-queue-list" aria-label="طلبات المتابعة">
         {visible.map(({ order, kind, updated }) => {
-          const reason = kind === 'review' ? order.shippingError || order.carrierReason :
+          const reason = order.darbStatus === 'not_found' ? 'حالة الشحنة بانتظار التحقق.' :
+            kind === 'review' ? order.shippingError || order.carrierReason :
             kind === 'failed' || kind === 'postponed' ? order.carrierReason || order.manualCancellationReason : '';
           const followUp = orderAssignee(order);
           return <li className="action-queue-row" key={order.id}>
             <div>
               <h2><bdi>{orderNumber(order)}</bdi> · {groups[kind].label}</h2>
               <p>المتابعة: {followUp} · آخر تحديث في ركن: {updated === null ? 'غير متوفر' : timestamp.format(updated)}</p>
-              {order.darbStatus && <p>حالة درب السبيل: <bdi>{order.darbStatus}</bdi></p>}
+              {order.darbStatus && <p>حالة درب السبيل: <bdi>{order.darbStatus === 'not_found' ? 'بانتظار التحقق' : order.darbStatus}</bdi></p>}
               {reason && <p>السبب: {reason}</p>}
               <p className="action-queue-next">{groups[kind].next}</p>
             </div>

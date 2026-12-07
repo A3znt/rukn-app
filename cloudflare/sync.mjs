@@ -35,7 +35,12 @@ export default async function handler() {
       if (order.shipmentReference && !order.carrierDeletedAt && (order.status !== 'attention' || order.darbStatus === 'not_found')) {
         if (stats.rateLimited) { stats.skipped++; return; }
         stats.attempted++;
-        try { await syncOrder(order.id, { requireFound: false, requireStatus: true }); stats.succeeded++; }
+        try {
+          const updated = await syncOrder(order.id, { requireFound: false, requireStatus: true });
+          stats.succeeded++;
+          if (!updated || updated.deletedAt || updated.carrierDeletedAt) return;
+          order = updated;
+        }
         catch (error) {
           stats.failed++;
           if (error?.status === 429) {

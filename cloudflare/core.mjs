@@ -151,11 +151,13 @@ export async function updateOrder(id, change, expectedEtag) {
     if (change.status === 'creating' && entry.data.status !== 'attention') throw new Error('الطلب قيد المعالجة بالفعل.');
     const now = new Date().toISOString();
     const next = { ...entry.data, ...change, updatedAt: now };
-    if (next.status === 'delivered' && next.agentId && !next.commissionEarnedAt) {
+    // Carrier-side deletion is not a new delivery or cancellation event.
+    const archivesCarrierRecord = change.deletedAt && change.carrierDeletedAt && change.status === undefined;
+    if (!archivesCarrierRecord && next.status === 'delivered' && next.agentId && !next.commissionEarnedAt) {
       next.commissionAmount = COMMISSION_LYD;
       next.commissionEarnedAt = now;
     }
-    if (['returned', 'cancelled'].includes(next.status) && !next.commissionPaidAt) {
+    if (!archivesCarrierRecord && ['returned', 'cancelled'].includes(next.status) && !next.commissionPaidAt) {
       next.commissionAmount = 0;
       next.commissionEarnedAt = '';
     }
@@ -196,6 +198,8 @@ export async function darb(method, path, body) {
     const issue = result.messages?.[0];
     const error = new Error(`${issue?.message || `Darb HTTP ${response.status}`}${issue?.location ? ` (${issue.location})` : ''}`);
     error.status = response.status;
+    error.darbNotFound = response.status === 404 && result.status === false && typeof issue?.message === 'string' &&
+      /^(?:not found|(?:local )?shipment (?:was )?not found|(?:shipment )?(?:does not exist)|الشحنة غير موجودة)[. !]*$/i.test(issue.message.trim());
     if (response.status === 429) {
       const header = response.headers.get('Retry-After') || '';
       const retry = /^\d{1,8}$/.test(header) ? Date.now() + Number(header) * 1000 : Date.parse(header);
@@ -599,7 +603,19 @@ export function exactShipment(payload, reference) {
   return matches.length === 1 ? matches[0] : null;
 }
 
-async function findStoredShipment(order) {
+function completeEmptyShipmentList(payload) {
+  const rows = Array.isArray(payload) ? payload : payload?.results;
+  if (!Array.isArray(rows) || rows.length !== 0) return false;
+  if (Array.isArray(payload)) return true;
+  for (const meta of [payload, payload?.pagination]) {
+    if (!meta) continue;
+    if (meta.next || meta.nextPage || meta.hasNext || meta.hasMore || Number(meta.page || 1) > 1) return false;
+    if ([meta.count, meta.total, meta.totalCount, meta.totalResults].some(value => value != null && Number(value) !== 0)) return false;
+  }
+  return true;
+}
+
+async function findStoredShipment(order, { confirmAbsence = false } = {}) {
   const reference = String(order.shipmentReference || '');
   const listed = await darb('GET', `/api/local/shipments/?reference=${encodeURIComponent(reference)}`);
   const rows = Array.isArray(listed) ? listed : listed?.results;
@@ -609,12 +625,20 @@ async function findStoredShipment(order) {
     throw new Error('تعذر مطابقة الشحنة في درب السبيل. لم نغيّر الطلب.');
   }
   let record = matches[0] || null;
+  if (!record && confirmAbsence && (!completeEmptyShipmentList(listed) || !/^[a-f0-9]{24}$/i.test(order.shipmentId || ''))) {
+    throw new Error('تعذّر تأكيد حالة الشحنة لدى درب السبيل. بقي الطلب كما هو.');
+  }
   if (!record && /^[a-f0-9]{24}$/i.test(order.shipmentId || '')) {
     let detail;
     try { detail = await darb('GET', `/api/local/shipments/${order.shipmentId}`); }
-    catch (error) { if (error.status !== 404) throw error; }
-    if (detail === undefined) return null;
+    catch (error) {
+      if (confirmAbsence ? !error.darbNotFound : error.status !== 404) throw error;
+      return null;
+    }
     const directRows = Array.isArray(detail) ? detail : detail?.results;
+    if (confirmAbsence && Array.isArray(directRows) && directRows.length === 0 && !completeEmptyShipmentList(detail)) {
+      throw new Error('تعذّر تأكيد حالة الشحنة لدى درب السبيل. بقي الطلب كما هو.');
+    }
     if (!Array.isArray(directRows)) throw new Error('درب السبيل لم يؤكد غياب الشحنة. لم نغيّر الطلب.');
     if (directRows.length > 0) record = directRows.find((row) => String(row?._id) === String(order.shipmentId)) || null;
     if (directRows.length > 0 && !record) throw new Error('الشحنة ما زالت موجودة في درب السبيل ببيانات مختلفة. لم نغيّر الطلب.');
@@ -728,20 +752,17 @@ export async function removeOrder(id) {
 export async function syncOrder(id, { requireFound = false, requireStatus = false } = {}) {
   const entry = await readOrder(id);
   if (!entry?.data?.shipmentReference || entry.data.deletedAt || entry.data.carrierDeletedAt || (entry.data.status === 'attention' && entry.data.darbStatus !== 'not_found')) return entry?.data || null;
-  const record = await findStoredShipment(entry.data);
-  const status = String(record?.status || '');
-  if (!record) {
-    if (requireFound) throw new Error('تعذر العثور على الشحنة في درب السبيل. لم نعتبرها مُراجَعة.');
-    if (entry.data.darbStatus === 'not_found') return entry.data;
-    const updated = await updateOrder(id, { status: 'attention', darbStatus: 'not_found',
-      shippingError: 'لم تعد الشحنة موجودة في درب السبيل. يمكنك حذف سجل الطلب من ركن بعد التحقق.' }, entry.etag);
-    await markCarrierChange(updated);
-    try {
-      await createAdminNotification(`missing-shipment:${id}`, { kind: 'order_attention', orderId: id,
-        title: `شحنة غير موجودة للطلب ${updated.orderNumber || orderNumberFromId(id)}`,
-        body: 'درب السبيل لم يجد الشحنة برقم التتبع أو معرّفها. راجع الطلب ثم احذف سجله من ركن إذا كانت محذوفة هناك.' });
-    } catch (error) { console.error('Missing shipment notification failed', id, error instanceof Error ? error.message : error); }
-    return updated;
+  const record = await findStoredShipment(entry.data, { confirmAbsence: true });
+  const status = String(record?.status || '').trim();
+  if (!record || status.toLowerCase() === 'deleted') {
+    const now = new Date().toISOString();
+    // Keep money, commission, tracking and prior order status intact in Trash.
+    // Compare the original version so a concurrent re-link cannot be archived.
+    const archived = await updateOrder(id, {
+      deletedAt: now, carrierDeletedAt: now, darbStatus: 'already_deleted', shippingError: '',
+    }, entry.etag);
+    await markCarrierChange(archived);
+    return archived;
   }
   if (!status) {
     if (requireFound || requireStatus) throw new Error('درب السبيل لم يرجع حالة الشحنة. لم نعتبرها مُراجَعة.');

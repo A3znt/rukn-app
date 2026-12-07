@@ -17,7 +17,7 @@ export function orderFollowUp(order) {
     return { next: 'الشحنة محذوفة من درب السبيل. راجع السجل قبل أي إجراء.', section: 'shipping' };
   }
   if (order.darbStatus === 'not_found') {
-    return { next: 'رقم التتبع غير موجود لدى درب السبيل. تحقّق من لوحة الشركة قبل أي إعادة إرسال.', section: 'shipping' };
+    return { next: 'حالة الشحنة بانتظار التحقق. لا تعاود الإرسال قبل تأكيدها.', section: 'shipping' };
   }
   if (order.status === 'attention') {
     if (canCorrectShipment(order)) {
