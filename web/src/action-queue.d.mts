@@ -1,4 +1,5 @@
+import type { ReplacementSuggestion } from './replacement-orders.mjs';
 import type { Order } from './api';
-export type ActionKind = 'review' | 'failed' | 'ready' | 'postponed' | 'stale';
+export type ActionKind = 'review' | 'failed' | 'ready' | 'postponed' | 'stale' | 'replacement';
 export interface ActionEntry { order: Order; kind: ActionKind; updated: number | null }
-export function buildActionQueue(orders: ReadonlyArray<Order>, now?: number): ActionEntry[];
+export function buildActionQueue(orders: ReadonlyArray<Order>, now?: number, replacements?: ReadonlyMap<string, readonly ReplacementSuggestion[]>): ActionEntry[];
