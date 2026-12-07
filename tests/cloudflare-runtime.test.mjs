@@ -1337,3 +1337,49 @@ test('unavailable history shows an exact carrier match or a clearly labelled sav
     });
   }finally{globalThis.fetch=before;}
 });
+
+test('an agent can archive only her own confirmed-unshipped order and only admin can restore it', async (t) => {
+  const fetchMock = t.mock.method(globalThis, 'fetch', async () => { throw new Error('Attempted external call'); });
+  await withContext({ DB: fakeD1(), APP_TOKEN: 'fixture-admin-archive', DARB_API_KEY: 'fixture', DARB_ACCOUNT_ID: 'fixture' }, async () => {
+    const owner = await createAgent({ name: 'مندوبة اختبار', username: 'trashowner', password: 'fixture-trash-owner' });
+    const other = await createAgent({ name: 'مندوبة أخرى', username: 'othertrash', password: 'fixture-trash-other' });
+    const cookie = agentSessionCookie(await loginAgent(owner.username, 'fixture-trash-owner')).split(';')[0];
+    const id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const version = '2026-12-07T10:00:00.000Z';
+    const base = { id, status: 'attention', shipmentReference: '', darbStatus: '',
+      customer: 'اختبار', agentId: owner.id, createdById: owner.id, paid: 0,
+      shippingError: 'تعذر تسجيل المستلم: fixture', updatedAt: version, createdAt: version };
+    const call = async (action, args = {}, admin = false) => (await ordersApi(new Request('https://rukn.example/api/orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(admin ? { Authorization: 'Bearer fixture-admin-archive' } : { Cookie: cookie }) },
+      body: JSON.stringify({ action, id, version, ...args }),
+    }))).json();
+    const store = ordersStore();
+    for (const patch of [
+      { agentId: other.id }, { createdById: other.id }, { status: 'creating' }, { status: 'delivered' },
+      { shipmentReference: 'TEST123', darbStatus: 'pending' }, { shipmentId: 'aaaaaaaaaaaaaaaaaaaaaaaa' },
+      { previousShipmentReference: 'TEST-old' }, { darbStatus: 'not_found' },
+      { shippingError: 'قد تكون الشحنة أُنشئت. لم يصل التأكيد.' },
+      { paid: 1 }, { commissionEarnedAt: version }, { commissionPaidAt: version }, { commissionAmount: 15 },
+    ]) {
+      await store.setJSON('orders/' + id, { ...base, ...patch });
+      assert.equal((await call('deleteOrder')).ok, false, JSON.stringify(patch));
+      assert.equal((await store.get('orders/' + id)).deletedAt, undefined);
+    }
+    await store.setJSON('orders/' + id, base);
+    assert.equal((await call('deleteOrder', { version: 'stale' })).ok, false);
+    const result = await call('deleteOrder');
+    assert.equal(result.ok, true);
+    assert.ok(result.data.deletedAt);
+    assert.equal(result.data.carrierDeletedAt, undefined);
+    assert.equal((await call('deleteOrder')).ok, false);
+    await assert.rejects(retryShipment(id), /غير متاح/);
+    assert.equal((await call('bootstrap')).data.orders.length, 0);
+    assert.equal((await call('trash')).ok, false);
+    assert.equal((await call('restoreOrder')).ok, false);
+    assert.equal((await call('trash', {}, true)).data.length, 1);
+    assert.equal((await call('restoreOrder', {}, true)).data.deletedAt, '');
+    assert.equal((await call('bootstrap')).data.orders[0].id, id);
+    assert.equal(fetchMock.mock.callCount(), 0);
+  });
+});

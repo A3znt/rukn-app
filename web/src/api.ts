@@ -2,7 +2,7 @@ export type OrderStatus = 'creating' | 'confirmed' | 'processing' | 'on_way' | '
 export type SmsStatus = 'pending' | 'needs_key' | 'sending' | 'sent' | 'delivered' | 'failed' | 'unknown';
 export interface OrderItem { product: string; quantity: number; unitPrice: number; warehouseProductId: string; warehouseVariantId: string; sku?: string; widthCM?: number; heightCM?: number; lengthCM?: number }
 export interface Order {
-  id: string; carrierDeletedAt?: string; orderNumber?: string; createdById?: string; createdByName?: string; createdByAdminOnBehalf?: boolean;
+  id: string; deletedAt?: string; carrierDeletedAt?: string; shipmentId?: string; previousShipmentReference?: string; orderNumber?: string; createdById?: string; createdByName?: string; createdByAdminOnBehalf?: boolean;
   createdAt: string; updatedAt: string; source: 'facebook' | 'instagram';
   paymentMethod?: string; customer: string; phone: string; additionalPhones?: string[]; city: string; area: string; address: string;
   product: string; quantity: number; unitPrice: number; items?: OrderItem[]; deliveryFee: number; paid: number; weightKg?: number;
