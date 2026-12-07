@@ -1383,3 +1383,79 @@ test('an agent can archive only her own confirmed-unshipped order and only admin
     assert.equal(fetchMock.mock.callCount(), 0);
   });
 });
+
+test('agent deletes only her exact live pending shipment after confirming carrier deletion', async (t) => {
+  const id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const shipmentId = 'cccccccccccccccccccccccc';
+  const version = '2026-12-07T18:00:00.000Z';
+  const carrier = { _id: shipmentId, reference: 'SH2739656', status: 'pending' };
+  let responseRows = [carrier];
+  let canDelete = false;
+  let deletions = [];
+  let changeOrderWhileChecking;
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    const path = new URL(url);
+    if (init.method === 'GET' && path.pathname === '/api/local/shipments/') {
+      assert.equal(path.searchParams.get('reference'), carrier.reference);
+      if (changeOrderWhileChecking) await changeOrderWhileChecking();
+      return Response.json({ status: true, data: { results: responseRows } });
+    }
+    if (init.method === 'GET' && path.pathname === '/api/local/shipments/' + shipmentId) {
+      return Response.json({ status: false, messages: [{ message: 'Shipment not found' }] }, { status: 404 });
+    }
+    assert.equal(init.method, 'DELETE');
+    deletions.push(path.pathname);
+    return canDelete ? new Response(null, { status: 204 }) : Response.json({ status: false }, { status: 409 });
+  });
+  await withContext({ DB: fakeD1(), APP_TOKEN: 'fixture-admin-pending-delete', DARB_API_KEY: 'fixture', DARB_ACCOUNT_ID: 'fixture' }, async () => {
+    const agent = await createAgent({ name: 'اختبار مندوبة', username: 'pendingagent', password: 'fixture-agent-pending' });
+    const cookie = agentSessionCookie(await loginAgent(agent.username, 'fixture-agent-pending')).split(';')[0];
+    const store = ordersStore();
+    const key = 'orders/' + id;
+    const base = { id, agentId: agent.id, createdById: agent.id, updatedAt: version, createdAt: version,
+      status: 'confirmed', darbStatus: 'pending', paid: 0, shipmentId, shipmentReference: carrier.reference };
+    const call = async (patch = {}, admin = false) => (await ordersApi(new Request('https://rukn.example/api/orders', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', ...(admin ? { Authorization: 'Bearer fixture-admin-pending-delete' } : { Cookie: cookie }) },
+      body: JSON.stringify({ action: 'deleteOrder', id, version, confirmCarrierDelete: true, ...patch }),
+    }))).json();
+
+    for (const patch of [{ paid: 20 }, { agentId: 'other' }, { createdById: 'other' }, { shipmentId: '' },
+      { status: 'processing', darbStatus: 'processing' }, { commissionEarnedAt: version }]) {
+      await store.setJSON(key, { ...base, ...patch });
+      assert.equal((await call()).ok, false);
+    }
+    await store.setJSON(key, base);
+    assert.equal((await call({ confirmCarrierDelete: false })).ok, false);
+    assert.equal((await call({ version: 'stale' })).ok, false);
+    for (const rows of [
+      [{ ...carrier, status: 'processing' }], [{ ...carrier, status: 'out_for_delivery' }],
+      [{ ...carrier, status: '' }], [{ ...carrier, reference: 'SH9999999' }],
+      [{ ...carrier, _id: 'aaaaaaaaaaaaaaaaaaaaaaaa' }], [carrier, carrier], [],
+    ]) {
+      responseRows = rows;
+      assert.equal((await call()).ok, false);
+      assert.equal((await store.get(key)).deletedAt, undefined);
+    }
+    responseRows = [carrier];
+    changeOrderWhileChecking = () => updateOrder(id, { notes: 'changed during carrier lookup' });
+    assert.equal((await call()).ok, false);
+    changeOrderWhileChecking = undefined;
+    assert.equal(deletions.length, 0);
+
+    await store.setJSON(key, base);
+    assert.equal((await call()).ok, false);
+    assert.deepEqual(deletions, ['/api/local/shipments/' + shipmentId]);
+    assert.equal((await store.get(key)).deletedAt, undefined);
+
+    canDelete = true;
+    const result = await call();
+    assert.equal(result.ok, true);
+    assert.equal(result.data.status, 'cancelled');
+    assert.ok(result.data.deletedAt && result.data.carrierDeletedAt);
+    assert.equal(result.data.darbStatus, 'deleted');
+    assert.equal((await call()).ok, false);
+    assert.equal((await call({ action: 'restoreOrder' })).ok, false);
+    assert.equal((await call({ action: 'restoreOrder' }, true)).data.deletedAt, '');
+    assert.deepEqual(deletions, Array(2).fill('/api/local/shipments/' + shipmentId));
+  });
+});

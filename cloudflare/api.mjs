@@ -3,8 +3,8 @@ import { carrierRevision, syncReport } from './carrier-sync-state.mjs';
 import { carrierHistory } from './carrier-history.mjs';
 import { listStock, saveStock } from './inventory.mjs';
 import { canCorrectShipment } from '../shared/shipment-recovery.mjs';
-import { canAgentTrashOrder } from '../shared/order-trash.mjs';
-import { removeOrder, createOrder, darb, editPendingShipment, ensureValidCollection, env, json, linkShipmentReference, listDeliveryLocations, listOrders, listWarehouseProducts, quoteOrder, readOrder, resalaReady, retryShipment, sameOrigin, shippingComponents, syncSmsDelivery, sendPostponementSms,
+import { canAgentDeletePendingShipment, canAgentTrashOrder } from '../shared/order-trash.mjs';
+import { removeOrder, deleteVerifiedPendingShipment, createOrder, darb, editPendingShipment, ensureValidCollection, env, json, linkShipmentReference, listDeliveryLocations, listOrders, listWarehouseProducts, quoteOrder, readOrder, resalaReady, retryShipment, sameOrigin, shippingComponents, syncSmsDelivery, sendPostponementSms,
   saveSettings, sendStageSms, settings, syncOrder, updateOrder } from './core.mjs';
 import { agentSessionCookie, changeOwnAgentPassword, createAgent, getActor, listAgents, publicAgent, readAgent, resetAgentPassword, setAgentEnabled, updateAgentProfile } from './team.mjs';
 import { createAdminNotification, createManualNotifications, createRecipientNotification, listNotifications, markAllNotificationsRead, markNotificationRead, removePushSubscription, savePushSubscription, testPhonePush } from './notifications.mjs';
@@ -116,16 +116,25 @@ export default async function handler(request) {
         requireAdmin();
         return json({ ok: true, data: customerHistoryRows(await listOrders()) });
       case 'deleteOrder': {
-          const saved = isAdmin ? await removeOrder(input.id) : await (async () => {
-            const { data, etag } = await requireOwnOrder(input.id);
-            if (!canAgentTrashOrder(actor, data)) throw new Error('تقدري تحذفي من ركن الطلب اللي سجلتيه وما عنداش شحنة أو مبلغ محصّل. غيره يحتاج المدير.');
-            if (!input.version || data.updatedAt !== input.version) throw new Error('تغير الطلب. افتحي تفاصيله مجددًا.');
-            // This branch only archives Rukn data; it never calls the carrier DELETE.
-            return updateOrder(input.id, { deletedAt: new Date().toISOString() }, etag);
-          })();
-          await notifyAdminActivity('deleted', saved, 'حُذف الطلب', actorLabel);
-          return json({ ok: true, data: saved });
+        let saved;
+        if (isAdmin) {
+          saved = await removeOrder(input.id);
+        } else {
+          const entry = await requireOwnOrder(input.id);
+          const { data, etag } = entry;
+          if (!input.version || data.updatedAt !== input.version) throw new Error('تغيّر الطلب. افتحي تفاصيله مجددًا.');
+          if (canAgentTrashOrder(actor, data)) {
+            saved = await updateOrder(input.id, { deletedAt: new Date().toISOString() }, etag);
+          } else if (canAgentDeletePendingShipment(actor, data)) {
+            if (input.confirmCarrierDelete !== true) throw new Error('أكّدي حذف الشحنة من درب السبيل أولًا.');
+            saved = await deleteVerifiedPendingShipment(entry);
+          } else {
+            throw new Error('تقدري تحذفي طلبيتك غير المشحونة أو الشحنة اللي ما زالت قيد الانتظار، بدون تحصيل أو عمولة.');
+          }
         }
+        await notifyAdminActivity('deleted', saved, 'حُذف الطلب', actorLabel);
+        return json({ ok: true, data: saved });
+      }
       case 'restoreOrder': {
         requireAdmin();
         const { data, etag } = await requireOwnOrder(input.id);
