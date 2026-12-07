@@ -149,7 +149,7 @@ export async function updateOrder(id, change, expectedEtag) {
     if (change.commissionPaidAt && !canSettleOrderCommission(entry.data)) {
       throw new Error('لا يمكن صرف العمولة قبل تسليم طلب نشط.');
     }
-    if (change.status === 'creating' && entry.data.status !== 'attention') throw new Error('الطلب قيد المعالجة بالفعل.');
+    if (change.status === 'creating' && (entry.data.status !== 'attention' || entry.data.deletedAt)) throw new Error('الطلب غير متاح للإرسال.');
     const now = new Date().toISOString();
     const next = { ...entry.data, ...change, updatedAt: now };
     // Carrier-side deletion is not a new delivery or cancellation event.
@@ -389,7 +389,7 @@ async function submitShipment(id, clean, service, estimate, config, { resend = f
 }
 export async function retryShipment(id, destination = {}) {
   const entry = await readOrder(id);
-  if (!entry || entry.data.status !== 'attention' || entry.data.shipmentReference) throw new Error('هذا الطلب غير متاح لإعادة الإرسال.');
+  if (!entry || entry.data.deletedAt || entry.data.status !== 'attention' || entry.data.shipmentReference) throw new Error('هذا الطلب غير متاح لإعادة الإرسال.');
   if (!canCorrectShipment(entry.data)) {
     throw new Error('حالة الشحنة غير مؤكدة. راجع درب السبيل قبل إعادة الإرسال.');
   }
