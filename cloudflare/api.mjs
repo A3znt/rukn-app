@@ -1,3 +1,4 @@
+import { canSettleOrderCommission, carrierArchivedOrder } from './order-accounting.mjs';
 import { carrierRevision, syncReport } from './carrier-sync-state.mjs';
 import { carrierHistory } from './carrier-history.mjs';
 import { listStock, saveStock } from './inventory.mjs';
@@ -49,7 +50,7 @@ export default async function handler(request) {
         const walletEntries = isAdmin ? [] : assignedOrders.filter((order) => !order.deletedAt || order.commissionEarnedAt || order.commissionPaidAt).map((order) => ({
           orderId: order.id, orderNumber: order.orderNumber, customer: order.customer,
           product: order.items?.length > 1 ? `${order.product} + ${order.items.length - 1} منتج` : order.product,
-          status: order.status, createdAt: order.createdAt, deletedAt: order.deletedAt || '',
+          status: order.status, createdAt: order.createdAt, deletedAt: order.deletedAt || '', retainedCommission: carrierArchivedOrder(order),
           commissionAmount: Number(order.commissionAmount || 0), commissionEarnedAt: order.commissionEarnedAt || '',
           commissionPaidAt: order.commissionPaidAt || '',
         }));
@@ -304,7 +305,7 @@ export default async function handler(request) {
         requireAdmin();
         const agent = await readAgent(input.agentId);
         if (!agent) throw new Error('حساب المندوبة غير موجود.');
-        const unpaid = (await listOrders()).filter((order) => !order.deletedAt && order.agentId === agent.id && order.status === 'delivered' && order.commissionEarnedAt && !order.commissionPaidAt);
+        const unpaid = (await listOrders()).filter((order) => order.agentId === agent.id && canSettleOrderCommission(order));
         if (!unpaid.length) throw new Error('لا توجد عمولات مستحقة للصرف.');
         if ((await listPayoutRequests(agent.id)).some((request) => ['pending', 'processing'].includes(request.status)))
           throw new Error('توجد طلبات سحب قيد المراجعة. أكملها من المالية أولًا.');
@@ -312,7 +313,7 @@ export default async function handler(request) {
         let amount = 0;
         for (const order of unpaid) {
           const latest = (await readOrder(order.id))?.data;
-          if (!latest || latest.deletedAt || latest.status !== 'delivered' || latest.commissionPaidAt || !latest.commissionEarnedAt) continue;
+          if (!latest || !canSettleOrderCommission(latest)) continue;
           const saved = await updateOrder(order.id, { commissionPaidAt: new Date().toISOString() });
           await notifyAdminActivity('commission', saved, 'صُرفت عمولة الطلب', actorLabel);
           count += 1;
