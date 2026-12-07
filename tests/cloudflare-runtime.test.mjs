@@ -856,29 +856,110 @@ test('pending edits reach Darb before local save; absent shipments are archived 
   } finally { globalThis.fetch = previousFetch; }
 });
 
-test('missing Darb shipment becomes an attention item until the admin archives it', async () => {
+test('confirmed Darb deletion moves the order to Rukn trash without sending a missing-shipment notification', async () => {
   const previousFetch = globalThis.fetch;
   const paths = [];
-  globalThis.fetch = async (url) => {
+  globalThis.fetch = async (url, init) => {
+    assert.equal(init.method, 'GET');
     paths.push(new URL(url).pathname);
     return Response.json({ status: true, data: { results: [] } });
   };
   try {
-    await withContext({ DB: fakeD1(), DARB_API_KEY: 'fixture', DARB_ACCOUNT_ID: 'fixture' }, async () => {
+    await withContext({ DB: fakeD1(), APP_TOKEN: 'fixture', DARB_API_KEY: 'fixture', DARB_ACCOUNT_ID: 'fixture' }, async () => {
       const id = '11111111-1111-4111-8111-111111111111';
-      await ordersStore().setJSON(`orders/${id}`, { id, createdAt: '2026-11-23T00:00:00Z',
-        orderNumber: '123456789012', status: 'confirmed', darbStatus: 'pending',
-        shipmentReference: 'SH123456', shipmentId: 'aaaaaaaaaaaaaaaaaaaaaaaa' });
-      const missing = await syncOrder(id);
-      assert.equal(missing.status, 'attention');
-      assert.equal(missing.darbStatus, 'not_found');
-      assert.equal((await listNotifications('admin')).filter((item) => item.kind === 'order_attention').length, 1);
-      assert.deepEqual(paths, ['/api/local/shipments/', '/api/local/shipments/aaaaaaaaaaaaaaaaaaaaaaaa']);
-      const archived = await removeOrder(id);
+      const order = { id, createdAt: '2026-11-23T00:00:00Z', orderNumber: '123456789012',
+        status: 'delivered', darbStatus: 'delivered', paid: 350, commissionAmount: 15,
+        commissionEarnedAt: '2026-11-24T00:00:00Z', shipmentReference: 'SH123456', shipmentId: 'aaaaaaaaaaaaaaaaaaaaaaaa' };
+      await ordersStore().setJSON(`orders/${id}`, order);
+      const archived = await syncOrder(id, { requireFound: true });
+      assert.ok(archived.deletedAt && archived.carrierDeletedAt);
       assert.equal(archived.darbStatus, 'already_deleted');
-      assert.ok(archived.deletedAt);
+      for (const field of ['status', 'paid', 'commissionAmount', 'commissionEarnedAt', 'shipmentReference']) {
+        assert.equal(archived[field], order[field]);
+      }
+      const call = (action) => ordersApi(new Request('https://rukn.example/api/orders', {
+        method: 'POST', headers: { Authorization: 'Bearer fixture', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action }),
+      })).then(res => res.json());
+      const bootstrap = (await call('bootstrap')).data;
+      assert.deepEqual(bootstrap.orders, []);
+      assert.ok(bootstrap.shippingRevision);
+      assert.equal((await call('trash')).data[0].id, id);
+      assert.equal((await listNotifications('admin')).filter((item) => item.kind === 'order_attention').length, 0);
+      assert.equal((await syncOrder(id)).deletedAt, archived.deletedAt);
+      assert.deepEqual(paths, ['/api/local/shipments/', '/api/local/shipments/aaaaaaaaaaaaaaaaaaaaaaaa']);
     });
   } finally { globalThis.fetch = previousFetch; }
+});
+
+test('only matching deletion evidence may archive an order (never generic errors or cancellation)', async (t) => {
+  const id = '11111111-1111-4111-8111-111111111111';
+  const shipmentId = 'aaaaaaaaaaaaaaaaaaaaaaaa';
+  const base = { id, createdAt: '2026-11-23T00:00:00Z', orderNumber:'123456789012',
+    status:'confirmed', darbStatus:'pending', shipmentReference:'SH123456', shipmentId };
+  const empty = { status:true,data:{results:[]} };
+  let listed, detail;
+  t.mock.method(globalThis,'fetch', async (url, init) => {
+    assert.equal(init.method,'GET');
+    const pathname=new URL(url).pathname;
+    if (pathname === '/api/local/shipments/') return Response.json(listed);
+    if (pathname === `/api/local/shipments/${shipmentId}`) return Response.json(...detail);
+    if (pathname.includes('/timeline/')) return Response.json(empty);
+    throw new Error('Unexpected request');
+  });
+  await withContext({ DB:fakeD1(),DARB_API_KEY:'fixture',DARB_ACCOUNT_ID:'fixture' },async()=>{
+    for (const [name, listReply, detailReply, row] of [
+      ['missing stored id', empty, [empty], {...base,shipmentId:''}],
+      ['truncated listing', {status:true,data:{results:[],next:'more'}}, [empty], base],
+      ['contradictory count', {status:true,data:{results:[],total:2}}, [empty], base],
+      ['unexpected detail', empty, [{status:true,data:{}}], base],
+      ['undefined details', empty, [{status:true}], base],
+      ['generic 404', empty, [{}, {status:404}], base],
+      ['unauthorized', empty, [{status:false,messages:[{message:'Not found'}]}, {status:401}], base],
+      ['transient 429', empty, [{status:false}, {status:429}], base],
+      ['transient 503', empty, [{status:false}, {status:503}], base],
+    ]) {
+      listed=listReply; detail=detailReply;
+      await ordersStore().setJSON(`orders/${id}`,row);
+      await assert.rejects(syncOrder(id),null,name);
+      assert.deepEqual(await ordersStore().get(`orders/${id}`),row,name);
+    }
+    listed={status:true,data:{results:[{_id:shipmentId,reference:base.shipmentReference,status:'cancelled'}]}};
+    const cancelled=await syncOrder(id);
+    assert.equal(cancelled.status,'cancelled');
+    assert.equal(cancelled.deletedAt,undefined);
+    listed=empty;
+    detail=[{status:false,messages:[{message:'Shipment not found'}]}, {status:404}];
+    await ordersStore().setJSON(`orders/${id}`,{...base,status:'attention',darbStatus:'not_found'});
+    const archived=await syncOrder(id);
+    assert.ok(archived.deletedAt&&archived.carrierDeletedAt);
+    assert.equal(archived.shippingError,'');
+    // A positive deleted state on the exact record also works.
+    await ordersStore().setJSON(`orders/${id}`,base);
+    listed={status:true,data:{results:[{_id:shipmentId,reference:base.shipmentReference,status:'deleted'}]}};
+    assert.ok((await syncOrder(id)).deletedAt);
+  });
+});
+
+test('scheduled Darb sync archives a deleted shipment and never retries its SMS', async (t) => {
+  const { default: sync } = await import('../cloudflare/sync.mjs');
+  const id = '22222222-2222-4222-8222-222222222222';
+  const paths = [];
+  t.mock.method(globalThis,'fetch', async (url,init) => {
+    assert.equal(new URL(url).hostname,'v2.sabil.ly','SMS must not be called after archiving');
+    assert.equal(init.method,'GET');
+    paths.push(new URL(url).pathname);
+    return Response.json({status:true,data:{results:[]}});
+  });
+  await withContext({DB:fakeD1(), APP_TOKEN:'fixture', DARB_API_KEY:'fixture', DARB_ACCOUNT_ID:'fixture',
+    RESALA_API_KEY:'fixture', RESALA_CONFIRM_TEMPLATE_ID:'confirm', RESALA_ON_WAY_TEMPLATE_ID:'on-way'},async()=>{
+    await ordersStore().setJSON(`orders/${id}`, {id, createdAt:'2026-11-23T00:00:00Z', status:'confirmed', darbStatus:'pending',
+      shipmentId:'aaaaaaaaaaaaaaaaaaaaaaaa', shipmentReference:'SH123456', confirmationSms:'needs_key'});
+    await sync();
+    assert.ok((await ordersStore().get(`orders/${id}`)).deletedAt);
+    assert.equal(paths.length,2);
+    assert.equal((await ordersStore().get('carrier-sync/v1/report')).succeeded,1);
+  });
 });
 
 test('missing Darb shipment cannot trigger a stale confirmation SMS retry', async () => {
@@ -1101,17 +1182,26 @@ test('web push is handed to the Worker execution context after storing the alert
 
 test('daily check fetches the Darb shipment before marking it reviewed', async () => {
   const previousFetch = globalThis.fetch;
-  let found = false;
-  globalThis.fetch = async () => Response.json({ status: true,
-    data: { results: found ? [{ _id: 'aaaaaaaaaaaaaaaaaaaaaaaa', reference: '1234567', status: 'pending' }] : [] } });
+  let mode = 'uncertain';
+  globalThis.fetch = async (url) => {
+    if (mode === 'uncertain' && new URL(url).pathname.endsWith('aaaaaaaaaaaaaaaaaaaaaaaa')) {
+      return Response.json({status:false,messages:[{message:'Temporarily unavailable'}]}, {status:503});
+    }
+    return Response.json({status:true,data:{results:mode === 'found' ? [{_id:'aaaaaaaaaaaaaaaaaaaaaaaa',reference:'1234567',status:'pending'}] : []}});
+  };
   try {
     await withContext({ DB: fakeD1(), DARB_API_KEY: 'fixture', DARB_ACCOUNT_ID: 'fixture' }, async () => {
       const id = '11111111-1111-4111-8111-111111111111';
       await ordersStore().setJSON(`orders/${id}`, { id, createdAt: '2026-11-23T06:00:00Z', updatedAt: '2026-11-23T06:00:00Z',
         status: 'confirmed', darbStatus: 'pending', shipmentReference: '1234567', shipmentId: 'aaaaaaaaaaaaaaaaaaaaaaaa' });
-      await assert.rejects(reviewShipment(id), /لم نعتبرها/);
+      await assert.rejects(reviewShipment(id), /Temporarily unavailable/);
       assert.deepEqual(await dailyReviewedIds(), []);
-      found = true;
+      const deletedId = '22222222-2222-4222-8222-222222222222';
+      await ordersStore().setJSON(`orders/${deletedId}`, { ...(await ordersStore().get(`orders/${id}`)), id: deletedId });
+      mode = 'deleted';
+      assert.ok((await reviewShipment(deletedId)).order.deletedAt);
+      assert.deepEqual(await dailyReviewedIds(), []);
+      mode = 'found';
       assert.equal((await reviewShipment(id)).order.shipmentReference, '1234567');
       assert.deepEqual(await dailyReviewedIds(), [id]);
     });

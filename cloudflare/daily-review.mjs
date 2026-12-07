@@ -28,6 +28,7 @@ export async function reviewShipment(id) {
   const updated = (await readOrder(id))?.data;
   if (!updated) throw new Error('تعذر تحديث الطلب.');
   const date = tripoliClock().date;
+  if (updated.deletedAt) return { order: updated, date };
   await ordersStore().setJSON(`daily-reviews/${date}/${id}`,
     { orderId: id, date, checkedAt: new Date().toISOString(), status: updated.darbStatus, reference: updated.shipmentReference },
     { onlyIfNew: true });
