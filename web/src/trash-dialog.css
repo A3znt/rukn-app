@@ -1,0 +1,12 @@
+.confirm-card.archive-dialog{width:min(100%,46rem);max-width:46rem;max-height:85dvh;overflow:auto;text-align:start}
+.archive-row,.archive-actions{display:flex;align-items:flex-start;justify-content:space-between;gap:.6rem;flex-wrap:wrap}
+.archive-row h3,.archive-row p{margin:.15rem 0}
+.archive-search{display:grid;gap:.35rem;margin-top:.8rem}
+.archive-search input{width:100%;min-width:0}
+.archive-meta{font-size:.86rem;opacity:.8}
+.archive-list{display:grid;gap:.75rem}
+.archive-order{display:grid;gap:.4rem;border:1px solid rgba(130,100,75,.24);border-radius:14px;padding:.8rem;overflow-wrap:anywhere}
+.archive-details summary{cursor:pointer;font-weight:600}
+.archive-details dl{display:grid;grid-template-columns:minmax(5.5rem,auto) minmax(0,1fr);gap:.25rem .55rem;margin:.45rem 0}
+.archive-details dd{margin:0}
+.archive-actions{justify-content:flex-start}

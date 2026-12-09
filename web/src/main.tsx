@@ -21,6 +21,7 @@ import './sms.css';
 import './studio-theme.css';
 import './rukn-motion.css';
 import OrderForm from './OrderForm';
+import TrashDialog from './TrashDialog';
 import InventoryPage from './InventoryPage';
 import ActivityChart from './ActivityChart';
 import { CarrierDesk, CarrierHistory } from './CarrierDesk';
@@ -634,7 +635,15 @@ function App() {
         </button>;
       })}
     </nav>
-    {trash && <div className="confirm-layer"><section className="confirm-card" role="dialog" aria-modal="true" aria-label="المحذوفات" style={{maxHeight:'85dvh',overflow:'auto'}}><h3>المحذوفات</h3>{!trash.length && <p>لا توجد طلبات محذوفة</p>}{trash.map(o => <p key={o.id}>{o.customer} · {orderNumber(o)} {o.darbStatus === 'not_found' ? ' · لم يعثر درب السبيل على المرجع' : o.carrierDeletedAt ? ' · حُذفت الشحنة من درب السبيل' : o.shipmentReference ? ' · حُذف السجل محليًا فقط' : ''} {o.shipmentReference && !o.carrierDeletedAt && <button className="btn ghost" disabled={busy} onClick={async () => { if (!window.confirm('حذف الشحنة نهائيًا من درب السبيل؟')) return; try { await action(() => api('deleteOrder', {id:o.id}), 'حُذفت الشحنة'); setTrash(await api<Order[]>('trash')); } catch { /* toast */ } }}>حذف من درب السبيل</button>} <button className="btn ghost" disabled={busy} onClick={async () => { try { await action(() => api('restoreOrder', { id:o.id }), 'تمت استعادة الطلب'); setTrash(trash.filter(row => row.id !== o.id)); } catch { /* toast */ } }}>استعادة السجل</button></p>)}<button className="btn primary" onClick={() => setTrash(null)}>إغلاق</button></section></div>}
+    {trash && data.actor.role === 'admin' && <TrashDialog orders={trash} busy={busy} onClose={() => setTrash(null)}
+      renderStatus={order => <Status value={order.status} />}
+      onDeleteShipment={async order => {
+        if (!window.confirm('حذف الشحنة نهائيًا من درب السبيل؟')) return;
+        try { await action(() => api('deleteOrder', { id: order.id }), 'حُذفت الشحنة'); setTrash(await api<Order[]>('trash')); } catch { /* toast */ }
+      }}
+      onRestore={async order => {
+        try { await action(() => api('restoreOrder', { id: order.id }), 'تمت استعادة الطلب'); setTrash(old => old?.filter(row => row.id !== order.id) ?? null); } catch { /* toast */ }
+      }} />}
     {customerHistoryOpen && <CustomerHistoryPanel onClose={() => setCustomerHistoryOpen(false)} />}
     {editing && <EditOrder order={editing} actor={data.actor} agents={data.agents} busy={busy} close={() => setEditing(null)} save={async form => { try { const result = await action(() => api<Order>('editOrder', { id:editing.id, version:editing.updatedAt, order:form }), 'حُفظت التعديلات'); setEditing(null); setSelected(result); } catch { /* toast */ } }} />}
     {formOpen && <OrderForm onClose={() => setFormOpen(false)} onCreate={create} busy={busy} defaultServiceId={data.settings.serviceId} agents={data.agents} actor={data.actor} />}
