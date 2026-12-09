@@ -8,7 +8,7 @@ test('Darb processing remains separate from out for delivery', () => {
 });
 import { generateKeyPairSync, scryptSync } from 'node:crypto';
 import { binding, ordersStore, withContext } from '../cloudflare/runtime.mjs';
-import { adminPasswordValid, darb, editPendingShipment, ensureValidCollection, isAuthenticated, listWarehouseProducts, productSubtotal, quoteOrder, removeOrder, resalaDeliveryStatus, retryShipment, sameOrigin, sendStageSms, sessionCookie, shippingComponents, shippingFeeFromEstimate, syncOrder, syncSmsDelivery, updateOrder, validateOrder, warehouseSelection } from '../cloudflare/core.mjs';
+import { adminPasswordValid, createOrder, darb, editPendingShipment, ensureValidCollection, isAuthenticated, listWarehouseProducts, productSubtotal, quoteOrder, removeOrder, resalaDeliveryStatus, retryShipment, sameOrigin, sendStageSms, sessionCookie, shippingComponents, shippingFeeFromEstimate, syncOrder, syncSmsDelivery, updateOrder, validateOrder, warehouseSelection } from '../cloudflare/core.mjs';
 import { localPhone } from '../shared/phone.mjs';
 
 test('Libyan phone numbers display locally without changing the API format', () => {
@@ -1458,4 +1458,66 @@ test('agent deletes only her exact live pending shipment after confirming carrie
     assert.equal((await call({ action: 'restoreOrder' }, true)).data.deletedAt, '');
     assert.deepEqual(deletions, Array(2).fill('/api/local/shipments/' + shipmentId));
   });
+});
+
+test('a confirmed technical replacement creates one linked request after checking the carrier', async () => {
+  const prev = globalThis.fetch;
+  const sourceId = 'abababab-abab-4bab-8bab-abababababaf';
+  const productId = 'aaaaaaaaaaaaaaaaaaaaaaaa';
+  const variantId = 'bbbbbbbbbbbbbbbbbbbbbbbb';
+  const shipmentId = 'cccccccccccccccccccccccc';
+  let originalState = 'returning', posts = 0;
+  globalThis.fetch = async (url, init) => {
+    const path = new URL(url).pathname;
+    const reply = (data) => Response.json({ status: true, data });
+    if (path === '/api/local/branches/public') return reply({ results: [{ countryCode: 'lby', city: 'طرابلس', area: 'عين زارة' }] });
+    if (path === '/api/warehouse/products/' + productId) return reply({ results: [{ _id: productId, productName: 'طاولة', isPublished: true, variants: [{ _id: variantId, sku: 'COMBO' }] }] });
+    if (path === '/api/local/shipments/calculate/shipping/') return reply({ invoices: [{ items: [{ type: 'shipping', currency: 'lyd', amount: 15 }] }] });
+    if (path === '/api/local/shipments/' + shipmentId || path === '/api/local/shipments/' && init.method === 'GET') {
+      return reply({ results: [{ _id: shipmentId, reference: '1234567', status: originalState }] });
+    }
+    if (path === '/api/contacts/') return reply({ _id: 'aaaaaaaaaaaaaaaaaaaaaaaa' });
+    if (path === '/api/local/shipments/' && init.method === 'POST') {
+      posts++;
+      return reply({ _id: 'dddddddddddddddddddddddd', reference: '7654321', status: 'pending' });
+    }
+    throw new Error('Unexpected carrier request: ' + path);
+  };
+  try {
+    await withContext({ DB: fakeD1(), DARB_API_KEY: 'fixture', DARB_ACCOUNT_ID: 'fixture' }, async () => {
+      const input = { replacementOfId: sourceId, technicalReplacementConfirmed: true, customer: 'زبون تجريبي', phone: '0912345678',
+        city: 'طرابلس', area: 'عين زارة', address: 'عنوان تجريبي', product: 'طاولة', quantity: 1, unitPrice: 350,
+        paid: 0, source: 'facebook', warehouseProductId: productId, warehouseVariantId: variantId, serviceId: 'service-1' };
+      const admin = { id: 'admin', role: 'admin', name: 'المدير' };
+      const key = 'orders/' + sourceId;
+      const original = { ...input, replacementOfId: undefined, id: sourceId, orderNumber: 'ZN013',
+        phone: '218912345678', status: 'returned', darbStatus: 'returned', shipmentReference: '1234567', shipmentId };
+      await ordersStore().setJSON('settings/default', { serviceId: 'service-1', autoMessages: false });
+      await ordersStore().setJSON('meta/order-codes-v1', { counts: { ZN: 13 }, completedAt: '2026-11-23T00:00:00Z' });
+      await ordersStore().setJSON(key, original);
+      await assert.rejects(createOrder(input, null, { role: 'agent' }), /تأكيد المدير/);
+      await assert.rejects(createOrder({ ...input, technicalReplacementConfirmed: false }, null, admin), /تأكيد المدير/);
+      await assert.rejects(createOrder(input, null, admin), /لم يؤكد/);
+      await assert.rejects(createOrder({ ...input, phone: '0921234567' }, null, admin), /رقم مسجل/);
+      assert.equal(posts, 0);
+      originalState = 'returned';
+      const first = await createOrder(input, null, admin);
+      const again = await createOrder({ ...input, address: 'عنوان آخر' }, null, admin);
+      assert.equal(posts, 1);
+      assert.notEqual(first.id, sourceId);
+      assert.equal(first.id, again.id);
+      assert.equal(first.status, 'confirmed');
+      assert.equal(first.replacementOfNumber, 'ZN013');
+      assert.equal(first.replacementOfId, sourceId);
+      assert.equal(first.paid, 0);
+      assert.equal((await ordersStore().get(key)).status, 'returned');
+      assert.equal(financeSummary([original, first]).activeOrders, 1);
+    });
+  } finally { globalThis.fetch = prev; }
+});
+
+test('inbound return statuses trigger a separate notification from completed returns', () => {
+  assert.equal(carrierEvent({ status: 'return_in_transit' }).kind, 'returning');
+  assert.equal(carrierEvent({ status: 'راجعة في الطريق' }).kind, 'returning');
+  assert.equal(carrierEvent({ status: 'returned' }).kind, 'returned');
 });

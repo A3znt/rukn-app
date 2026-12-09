@@ -4,7 +4,8 @@ import { confirmationFields } from '../shared/confirmation.mjs';
 import { createHmac, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
 import { binding, ordersStore as getCloudflareStore } from './runtime.mjs';
 import { carrierEvent, createAdminNotification, createCarrierNotification, createRecipientNotification } from './notifications.mjs';
-import { recentDuplicate } from './customer-history.mjs';
+import { canReplaceReturnedOrder } from '../shared/return-replacement.mjs';
+import { orderPhones, recentDuplicate } from './customer-history.mjs';
 import { allocateOrderCode } from './order-codes.mjs';
 import { signalCarrierChange } from './carrier-sync-state.mjs';
 
@@ -329,24 +330,50 @@ export function shipmentInput(order, service) {
   };
 }
 export async function createOrder(input, assignedAgent = null, creator = null) {
-  const id = /^[a-f0-9-]{36}$/.test(input.id || '') ? input.id : randomUUID();
+  const replacementOfId = String(input.replacementOfId || '');
+  if (replacementOfId && (creator?.role !== 'admin' || assignedAgent || input.technicalReplacementConfirmed !== true ||
+    !/^[a-f0-9-]{36}$/i.test(replacementOfId))) throw new Error('إعادة الطلب لنفس الزبون تتطلب تأكيد المدير وبدون إسناد لمندوبة.');
+  let id = /^[a-f0-9-]{36}$/.test(input.id || '') ? input.id : randomUUID();
+  if (replacementOfId) {
+    const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('rukn:technical-replacement:' + replacementOfId)));
+    const hex = Array.from(bytes.slice(0, 16), (byte) => byte.toString(16).padStart(2, '0')).join('');
+    id = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20)}`;
+  }
   const existing = await readOrder(id);
-  if (existing) return existing.data;
+  if (existing) {
+    if (!replacementOfId || (existing.data.replacementOfId === replacementOfId && !existing.data.deletedAt)) return existing.data;
+    throw new Error('سبق إنشاء بديل لهذه الطلبية. راجع سجل الطلبات أو المحذوفات بدل إنشاء شحنة مكررة.');
+  }
+  const source = replacementOfId ? (await readOrder(replacementOfId))?.data : null;
+  if (replacementOfId && !canReplaceReturnedOrder(source)) throw new Error('الطلب الأصلي غير مؤهل: راجع الحالة والتحصيل والعمولة قبل إنشاء بديل.');
   const { clean, service, estimate, deliveryFee } = await quoteOrder(input);
   ensureValidCollection(clean.paid, clean.unitPrice, clean.quantity, deliveryFee, clean.items);
+  if (source && (clean.paid || !orderPhones(source).includes(clean.phone))) throw new Error('البديل لازم يكون لرقم مسجل في الطلب الأصلي وبدون نسخ أي تحصيل.');
   const duplicate = recentDuplicate(await listOrders(), { ...clean, id });
   if (duplicate) throw new Error(`هذه الطلبية مطابقة لطلب مفتوح أو حديث (${duplicate.orderNumber || 'بدون رقم'}). افتح الطلب السابق بدل تسجيل نسخة ثانية.`);
+  if (source?.shipmentReference) {
+    const originalShipment = await findStoredShipment(source);
+    if (!['cancelled', 'returned'].includes(carrierEvent(originalShipment)?.kind)) {
+      throw new Error('درب السبيل لم يؤكد رجوع أو إلغاء الشحنة الأصلية. ما انرسلتش شحنة بديلة.');
+    }
+  }
   clean.deliveryFee = deliveryFee;
   const config = await settings();
   const orderNumber = await allocateOrderCode(creator);
   const now = new Date().toISOString();
   const initial = { id, orderNumber, ...clean,
+    ...(source ? { replacementOfId, replacementOfNumber: source.orderNumber || source.id.slice(0, 8) } : {}),
     createdById: creator?.id || 'admin', createdByName: creator?.name || 'المدير',
     createdByAdminOnBehalf: Boolean(creator?.impersonatedByAdmin),
     agentId: assignedAgent?.id || '', agentName: assignedAgent?.name || '',
     commissionAmount: 0, commissionEarnedAt: '', commissionPaidAt: '',
     serviceId: service, status: 'creating', shipmentReference: '', shipmentResendCount: 0, shippingPrice: estimate,
     darbStatus: '', shippingError: '', confirmationSms: 'pending', onWaySms: 'pending', postponementSms: 'pending', createdAt: now, updatedAt: now };
+  if (source) {
+    const latest = (await readOrder(replacementOfId))?.data;
+    if (!canReplaceReturnedOrder(latest) || latest.shipmentReference !== source.shipmentReference ||
+      !orderPhones(latest).includes(clean.phone)) throw new Error('تغيّرت حالة الطلب الأصلي، راجعها قبل الإرسال.');
+  }
   const created = await ordersStore().setJSON(orderKey(id), initial, { onlyIfNew: true });
   if (!created.modified) return (await readOrder(id))?.data;
   return submitShipment(id, clean, service, estimate, config);
@@ -840,7 +867,7 @@ export async function syncOrder(id, { requireFound = false, requireStatus = fals
   }
   const saved = await updateOrder(id, updates, entry.etag);
   await markCarrierChange(saved);
-  if (event && (updates.status || updates.carrierReason !== undefined)) {
+  if (event && (updates.status || (event.kind === 'returning' && updates.darbStatus) || updates.carrierReason !== undefined)) {
     try { await createCarrierNotification({ ...latest, ...updates }, event); }
     catch (error) { console.error(JSON.stringify({ event: 'notification_failed', message: String(error) })); }
   }
