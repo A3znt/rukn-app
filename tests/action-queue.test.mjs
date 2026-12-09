@@ -35,9 +35,19 @@ test('only open, tracked shipments with a valid timestamp are stale, inclusively
     ...['delivered', 'returned', 'cancelled'].map(status => order(status, status, tracked)),
     order('deleted', 'attention', { deletedAt: fresh }),
     order('carrier-deleted', 'postponed', { ...tracked, carrierDeletedAt: fresh }),
-  ]), [['exact', 'stale']]);
+  ]), [['cancelled', 'replacementReview'], ['returned', 'replacementReview'], ['exact', 'stale']]);
 });
 
 test('a saved correction with a shipment reference still requires review, not a resend', () => {
   assert.deepEqual(summarize([order('tracked', 'attention', { readyToRetry: true, shipmentReference: 'fixture' })]), [['tracked', 'review']]);
+});
+
+test('follow-up includes cancelled, returned and return-in-transit orders but drops completed reviews', () => {
+  assert.deepEqual(summarize([
+    order('a', 'cancelled'),
+    order('b', 'returned'),
+    order('c', 'processing', { darbStatus: 'returning' }),
+    order('d', 'returned'),
+    order('e', 'confirmed', { replacementOfId: 'd' }),
+  ]), [['a', 'replacementReview'], ['b', 'replacementReview'], ['c', 'returning']]);
 });

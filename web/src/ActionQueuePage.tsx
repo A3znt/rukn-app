@@ -9,6 +9,8 @@ const groups: Record<ActionKind, { label: string; next: string }> = {
   failed: { label: 'تعذّر التوصيل', next: 'راجع سبب التعذّر وحدّد الإجراء المناسب مع المندوبة.' },
   ready: { label: 'جاهزة لإعادة الإرسال', next: 'راجع البيانات المحفوظة وتأكد من عدم وجود شحنة قبل الإرسال.' },
   replacement: { label: 'ملغاة ولها بدائل', next: 'طابق المنتج والكمية وراجع الطلب البديل؛ لن تُعاد توجيه الشحنة تلقائيًا.' },
+  replacementReview: { label: 'راجعة أو ملغية', next: 'راجع السبب. لو كان خللًا فنيًا وتأكدت إن الزبون ما زال يبيها، افتح الطلب وجهّز بديل.' },
+  returning: { label: 'راجعة في الطريق', next: 'استنى تأكيد الرجوع قبل ما تسجّل طلبية بديلة.' },
   postponed: { label: 'مؤجلة', next: 'راجع سبب التأجيل وموعد المتابعة.' },
   stale: { label: 'بدون تحديث في ركن منذ 48 ساعة', next: 'تحقق من آخر حالة للشحنة في درب السبيل.' },
 };
@@ -34,7 +36,7 @@ export default function ActionQueuePage({ entries, onOpen }: {
         {visible.map(({ order, kind, updated }) => {
           const reason = order.darbStatus === 'not_found' ? 'حالة الشحنة بانتظار التحقق.' :
             kind === 'review' ? order.shippingError || order.carrierReason :
-            kind === 'failed' || kind === 'postponed' ? order.carrierReason || order.manualCancellationReason : '';
+            ['failed', 'postponed', 'replacement', 'replacementReview', 'returning'].includes(kind) ? order.manualCancellationReason || order.carrierReason : '';
           const followUp = orderAssignee(order);
           return <li className="action-queue-row" key={order.id}>
             <div>

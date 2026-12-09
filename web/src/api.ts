@@ -3,6 +3,7 @@ export type SmsStatus = 'pending' | 'needs_key' | 'sending' | 'sent' | 'delivere
 export interface OrderItem { product: string; quantity: number; unitPrice: number; warehouseProductId: string; warehouseVariantId: string; sku?: string; widthCM?: number; heightCM?: number; lengthCM?: number }
 export interface Order {
   id: string; deletedAt?: string; carrierDeletedAt?: string; shipmentId?: string; previousShipmentReference?: string; orderNumber?: string; createdById?: string; createdByName?: string; createdByAdminOnBehalf?: boolean;
+  replacementOfId?: string; replacementOfNumber?: string;
   createdAt: string; updatedAt: string; source: 'facebook' | 'instagram';
   paymentMethod?: string; customer: string; phone: string; additionalPhones?: string[]; city: string; area: string; address: string;
   product: string; quantity: number; unitPrice: number; items?: OrderItem[]; deliveryFee: number; paid: number; weightKg?: number;
@@ -22,7 +23,7 @@ export interface CommissionSummary { assigned: number; delivered: number; earned
 export interface WalletEntry { orderId: string; orderNumber?: string; customer: string; product: string; status: OrderStatus; createdAt: string; deletedAt: string; retainedCommission?: boolean; commissionAmount: number; commissionEarnedAt: string; commissionPaidAt: string }
 export interface AgentSummary extends CommissionSummary { id: string; name: string; username: string; enabled: boolean; createdAt: string }
 export interface Settings { serviceId: string; autoMessages: boolean }
-export interface NotificationRecord { id: string; agentId: string; orderId: string; kind: 'postponed' | 'delivery_failed' | 'cancelled' | 'returned' | 'manual' | 'new_order' | 'daily_digest' | 'order_attention' | 'sms_alert' | 'order_activity' | 'carrier_status' | 'payout_request' | 'payout_paid' | 'payout_cancelled'; title: string; body: string; reason: string; phone?: string; shipmentReference?: string; createdAt: string; readAt: string }
+export interface NotificationRecord { id: string; agentId: string; orderId: string; kind: 'postponed' | 'delivery_failed' | 'cancelled' | 'returned' | 'returning' | 'manual' | 'new_order' | 'daily_digest' | 'order_attention' | 'sms_alert' | 'order_activity' | 'carrier_status' | 'payout_request' | 'payout_paid' | 'payout_cancelled'; title: string; body: string; reason: string; phone?: string; shipmentReference?: string; createdAt: string; readAt: string }
 export interface PayoutProfile { method: 'bank' | 'transfer' | 'cash'; accountHolder: string; bankName: string; accountNumber: string; phone: string; notes: string; updatedAt?: string }
 export interface PayoutRequest { id: string; agentId: string; agentName: string; orderIds: string[]; amount: number; paidAmount?: number; paidOrders?: number; profile: PayoutProfile; status: 'pending' | 'processing' | 'completed' | 'cancelled'; createdAt: string; completedAt: string; transferReference: string }
 export interface FinanceSummary { activeOrders: number; deliveredOrders: number; pendingOrders: number; resentShipments: number; activeGross: number; deliveredGross: number; pendingGross: number; collected: number; outstanding: number; deliveredOutstanding: number; pendingOutstanding: number; deliveryCharged: number; smsCost: number; returnedCollected: number }
@@ -32,7 +33,7 @@ export interface WarehouseProduct { id: string; name: string; salePrice: number;
 export interface ShippingReport { startedAt:string; finishedAt:string; attempted:number; succeeded:number; failed:number; skipped:number; rateLimited:boolean; retryAfter?:string }
 export interface ShippingPulse { shippingRevision:string; shippingReport:ShippingReport | null; notifications:NotificationRecord[] }
 export interface Bootstrap { shippingRevision?:string; shippingReport?:ShippingReport | null; actor: Actor; orders: Order[]; settings: Settings; resalaConfigured: boolean; notifications: NotificationRecord[]; vapidPublicKey: string; agents: AgentSummary[]; commission: CommissionSummary; walletEntries: WalletEntry[]; payoutProfile: PayoutProfile | null; payoutRequests: PayoutRequest[]; finance: FinanceSummary | null; dailyReviewDate: string; dailyReviewedIds: string[] }
-export type OrderInput = Pick<Order, 'id' | 'source' | 'customer' | 'phone' | 'city' | 'area' | 'address' | 'product' | 'quantity' | 'unitPrice' | 'deliveryFee' | 'paid' | 'paymentMethod' | 'notes'> & { items?: OrderItem[]; additionalPhones?: string[]; weightKg?: number; serviceId?: string; warehouseProductId: string; warehouseVariantId: string; agentId?: string };
+export type OrderInput = Pick<Order, 'id' | 'source' | 'customer' | 'phone' | 'city' | 'area' | 'address' | 'product' | 'quantity' | 'unitPrice' | 'deliveryFee' | 'paid' | 'paymentMethod' | 'notes'> & { items?: OrderItem[]; additionalPhones?: string[]; weightKg?: number; serviceId?: string; warehouseProductId: string; warehouseVariantId: string; agentId?: string; replacementOfId?: string; technicalReplacementConfirmed?: boolean };
 
 export class ApiError extends Error {
   constructor(message: string, public readonly status: number) {

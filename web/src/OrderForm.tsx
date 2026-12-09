@@ -7,15 +7,15 @@ import { localPhone } from '../../shared/phone.mjs';
 
 interface Location { city: string; areas: string[] }
 interface Quote { serviceId: string; deliveryFee: number; components: { label: string; amount: number }[] }
-interface Props { initial?: OrderInput; carrierEdit?: boolean; onClose: () => void; onCreate: (order: OrderInput) => void; busy: boolean; defaultServiceId: string; agents: AgentSummary[]; actor: Actor }
+interface Props { initial?: OrderInput; replacement?: OrderInput; replacementOfNumber?: string; carrierEdit?: boolean; onClose: () => void; onCreate: (order: OrderInput) => void; busy: boolean; defaultServiceId: string; agents: AgentSummary[]; actor: Actor }
 interface CustomerPhoneSummary { count: number; delivered: number; notReceived: number; latestStatus: string; latestReason: string }
 type Catalog = { locations: Location[]; packages: Package[]; products: WarehouseProduct[] };
 let catalogCache: { value: Catalog; expiresAt: number } | null = null;
 const cachedCatalog = () => catalogCache && catalogCache.expiresAt > Date.now() ? catalogCache.value : null;
 
-export default function OrderForm({ initial, carrierEdit = false, onClose, onCreate, busy, defaultServiceId, agents, actor }: Props) {
+export default function OrderForm({ initial, replacement, replacementOfNumber, carrierEdit = false, onClose, onCreate, busy, defaultServiceId, agents, actor }: Props) {
   const [form, setForm] = useState<OrderInput>(() => {
-    const base: OrderInput = initial ?? { id: crypto.randomUUID(), source: 'facebook', customer: '', phone: '', additionalPhones: [], city: '', area: '', address: '', product: '', warehouseProductId: '', warehouseVariantId: '', quantity: 1, unitPrice: 0, deliveryFee: 0, paid: 0, weightKg: 0, notes: '', serviceId: defaultServiceId };
+    const base: OrderInput = initial ?? replacement ?? { id: crypto.randomUUID(), source: 'facebook', customer: '', phone: '', additionalPhones: [], city: '', area: '', address: '', product: '', warehouseProductId: '', warehouseVariantId: '', quantity: 1, unitPrice: 0, deliveryFee: 0, paid: 0, weightKg: 0, notes: '', serviceId: defaultServiceId };
     return { ...base, phone: localPhone(base.phone), additionalPhones: base.additionalPhones?.map(localPhone), items: base.items?.length ? base.items : [{ product: base.product, quantity: base.quantity,
       unitPrice: base.unitPrice, warehouseProductId: base.warehouseProductId, warehouseVariantId: base.warehouseVariantId }] };
   });
@@ -27,6 +27,7 @@ export default function OrderForm({ initial, carrierEdit = false, onClose, onCre
   const [quote, setQuote] = useState<{ input: string; value: Quote } | null>(null);
   const [quoteError, setQuoteError] = useState('');
   const [quoting, setQuoting] = useState(false);
+  const [technicalConfirmed, setTechnicalConfirmed] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [stock, setStock] = useState<StockRow[]>();
   const [stockFailed, setStockFailed] = useState(false);
@@ -42,7 +43,7 @@ export default function OrderForm({ initial, carrierEdit = false, onClose, onCre
   async function reviewStock() {
     if (checkingStock) return;
     setCheckingStock(true);
-    setStockAcknowledged(false);
+    setStockAcknowledged(false); setTechnicalConfirmed(false);
     try { setStock(await api<StockRow[]>('listStock'));setStockFailed(false); }
     catch { setStockFailed(true); }
     finally {setCheckingStock(false);setConfirm(true);}
@@ -52,7 +53,7 @@ export default function OrderForm({ initial, carrierEdit = false, onClose, onCre
   const [areaQuery, setAreaQuery] = useState('');
   const [quoteAttempt, setQuoteAttempt] = useState(0);
   const set = <K extends keyof OrderInput>(key: K, value: OrderInput[K]) => setForm((old) => ({ ...old, [key]: value }));
-  const [customMethod, setCustomMethod] = useState(Boolean(initial?.paymentMethod && !['كاش', 'حوالة'].includes(initial.paymentMethod)));
+  const [customMethod, setCustomMethod] = useState(Boolean(form.paymentMethod && !['كاش', 'حوالة'].includes(form.paymentMethod)));
   const method = form.paymentMethod ?? 'كاش';
   const items = form.items || [];
   const warnings = initial ? [] : stockWarnings(items, stock || []);
@@ -168,7 +169,7 @@ export default function OrderForm({ initial, carrierEdit = false, onClose, onCre
   const total = orderTotal({ ...form, deliveryFee: currentQuote?.deliveryFee || 0 });
   const collectionValid = !currentQuote || form.paid <= total + 0.001;
   return <div className="drawer-layer"><button className="drawer-scrim" aria-label="إغلاق" onClick={onClose} /><section className="drawer form-drawer" role="dialog" aria-modal="true" aria-label={initial ? 'تعديل الطلب' : 'إنشاء طلب جديد'}>
-    <div className="drawer-head"><div><span className="overline">{initial ? 'تعديل طلب · درب السبيل' : 'طلب جديد · درب السبيل'}</span><h2>{initial ? 'تعديل الطلب' : 'إنشاء شحنة'}</h2></div><button ref={closeButtonRef} className="icon-button" onClick={onClose} aria-label="إغلاق"><X size={21} /></button></div>
+    <div className="drawer-head"><div><span className="overline">{initial ? 'تعديل طلب · درب السبيل' : 'طلب جديد · درب السبيل'}</span><h2>{initial ? 'تعديل الطلب' : replacement ? 'تجهيز طلبية بديلة' : 'إنشاء شحنة'}</h2></div><button ref={closeButtonRef} className="icon-button" onClick={onClose} aria-label="إغلاق"><X size={21} /></button></div>
     <div className="drawer-body order-form-new">
       {carrierEdit && <div className="carrier-edit-note" role="note"><Truck size={18} /><span>سيُحدَّث هذا الطلب في درب السبيل أولًا، ثم في ركن. التعديل متاح ما دامت الشحنة معلّقة لدى الشركة.</span></div>}
       {loadError && <div className="form-error"><CircleAlert size={18} />{loadError}<button className="btn ghost" onClick={() => void loadDarb(true)}>إعادة المحاولة</button></div>}
@@ -178,7 +179,8 @@ export default function OrderForm({ initial, carrierEdit = false, onClose, onCre
       <div className="field-grid"><label className="field">اسم الزبون<input value={form.customer} maxLength={160} onChange={(e) => set('customer', e.target.value)} placeholder="الاسم الكامل" />{form.customer.trim().length === 1 && <small className="field-hint-error">أدخل اسم الزبون الكامل.</small>}</label><label className="field">رقم الهاتف<input value={form.phone} onChange={(e) => set('phone', e.target.value)} placeholder="0912345678" type="tel" inputMode="tel" autoComplete="tel" dir="ltr" aria-invalid={Boolean(form.phone.trim() && !phoneValid)} />{form.phone.trim() && !phoneValid && <small className="field-hint-error">أدخل رقمًا ليبيًا مثل 0912345678 أو +218912345678</small>}</label></div>
       {phoneValid && !initial && <div className={phoneHistory?.count ? 'customer-repeat-warning' : 'field-hint'} role="status">{phoneHistoryError || !phoneHistory ? phoneHistoryError || 'جارٍ فحص سجل هذا الرقم…' : phoneHistory.count ? `تنبيه: لهذا الرقم ${phoneHistory.count} طلب سابق، منها ${phoneHistory.delivered} مستلم و${phoneHistory.notReceived} لم يستلم.${phoneHistory.latestReason ? ` آخر سبب: ${phoneHistory.latestReason}` : ''} الطلب الجديد مسموح إذا كان مختلفًا؛ النسخة المطابقة لطلب مفتوح تُمنع.` : 'لا توجد طلبات سابقة بهذا الرقم.'}</div>}
       <div className="extra-phones"><div className="extra-phones-head"><strong>أرقام إضافية للزبون</strong><button type="button" className="btn ghost" disabled={extraPhones.length >= 4} onClick={() => set('additionalPhones', [...extraPhones, ''])}><Plus size={15} /> إضافة رقم</button></div><small>ستظهر كلها لدرّب السبيل كجهات اتصال. رسالة التأكيد تُرسل للرقم الأساسي فقط.</small>{extraPhones.map((number, index) => <div className="extra-phone-row" key={index}><input aria-label={`الرقم الإضافي ${index + 1}`} type="tel" inputMode="tel" dir="ltr" value={number} onChange={(e) => set('additionalPhones', extraPhones.map((old, offset) => offset === index ? e.target.value : old))} placeholder="0912345678" /><button type="button" className="btn ghost" aria-label={`حذف الرقم الإضافي ${index + 1}`} onClick={() => set('additionalPhones', extraPhones.filter((_, offset) => offset !== index))}><Trash2 size={16} /></button>{extraPhoneHistory[normalizedExtras[index]]?.count > 0 && <small className="customer-repeat-warning" role="status">هذا الرقم الإضافي له {extraPhoneHistory[normalizedExtras[index]].count} طلب سابق.</small>}</div>)}{extraPhones.length > 0 && !extraPhonesValid && <small className="field-hint-error" role="alert">تأكد من صحة الأرقام الإضافية وعدم تكرارها.</small>}</div>
-      {!initial && actor.role === 'admin' && <label className="field">المندوبة<select value={form.agentId || ''} onChange={(e) => set('agentId', e.target.value)}><option value="">بدون مندوبة</option>{agents.filter((a) => a.enabled).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>}
+      {replacement && <div className="carrier-edit-note">بديل للطلب <bdi>{replacementOfNumber}</bdi>. راجع بيانات الزبون والتوصيل قبل الإرسال.</div>}
+      {!initial && !replacement && actor.role === 'admin' && <label className="field">المندوبة<select value={form.agentId || ''} onChange={(e) => set('agentId', e.target.value)}><option value="">بدون مندوبة</option>{agents.filter((a) => a.enabled).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>}
       <div className="form-section-title"><span>02</span><div><strong>العنوان من درب السبيل</strong><small>اختر مدينة ثم منطقة من القائمة المعتمدة</small></div></div>
       <div className="field-grid"><label className="field">المدينة<select value={form.city} disabled={loading} onChange={(e) => { setForm((old) => ({ ...old, city: e.target.value, area: '' })); setAreaQuery(''); }}><option value="">اختر المدينة</option>{locations.map((item) => <option key={item.city} value={item.city}>{item.city}</option>)}</select></label><label className="field">المنطقة{selectedLocation && selectedLocation.areas.length > 12 && <input type="search" value={areaQuery} onChange={(e) => { setAreaQuery(e.target.value); set('area', ''); }} placeholder="ابحث عن المنطقة" />}<select value={form.area} disabled={!form.city || loading} onChange={(e) => set('area', e.target.value)}><option value="">اختر المنطقة</option>{selectedLocation?.areas.filter((area) => area.includes(areaQuery.trim())).map((area) => <option key={area} value={area}>{area}</option>)}</select></label></div>
       <label className="field">العنوان التفصيلي<input value={form.address} maxLength={160} onChange={(e) => set('address', e.target.value)} placeholder="الشارع وأقرب نقطة دلالة" /></label>
@@ -210,8 +212,8 @@ export default function OrderForm({ initial, carrierEdit = false, onClose, onCre
       {!loading && form.serviceId && !serviceAvailable && <p className="field-hint-error" role="alert">خدمة التوصيل المحفوظة لم تعد متاحة؛ اختر خدمة أخرى من درب السبيل.</p>}
       <div className="payment-method-card"><label className="field">طريقة الدفع<select value={customMethod ? 'other' : method} onChange={e => { const other = e.target.value === 'other'; setCustomMethod(other); set('paymentMethod', other ? '' : e.target.value); }}><option>كاش</option><option>حوالة</option><option value="other">طريقة أخرى</option></select></label>
         {customMethod && <label className="field">اسم طريقة الدفع<input maxLength={50} value={method} onChange={e => set('paymentMethod', e.target.value)} placeholder="مثلاً محفظة إلكترونية" /></label>}<small>تُحسب عمولة المندوبة في حسابها بعد تسليم الطلب، ولا تُضاف إلى سعر المنتجات.</small></div>
-      <label className="field">المحصّل من الزبون<input type="number" min="0" max={currentQuote ? total : 10000000} step="0.01" value={form.paid} aria-invalid={!collectionValid} onChange={(e) => set('paid', Number(e.target.value || 0))} /></label>
-      {currentQuote && <div className="source-picker"><button type="button" onClick={() => set('paid', 0)}>لم يدفع بعد</button><button type="button" onClick={() => set('paid', Number(total.toFixed(2)))}>دفع كامل المبلغ</button></div>}
+      <label className="field">المحصّل من الزبون<input type="number" min="0" max={currentQuote ? total : 10000000} step="0.01" value={form.paid} disabled={Boolean(replacement)} aria-invalid={!collectionValid} onChange={(e) => set('paid', Number(e.target.value || 0))} /></label>
+      {currentQuote && !replacement && <div className="source-picker"><button type="button" onClick={() => set('paid', 0)}>لم يدفع بعد</button><button type="button" onClick={() => set('paid', Number(total.toFixed(2)))}>دفع كامل المبلغ</button></div>}
       <label className="field">ملاحظات للمندوب وسائق الشحن<textarea value={form.notes} maxLength={500} rows={3} onChange={(e) => set('notes', e.target.value)} placeholder="مثال: اتصل قبل الوصول، والقطعة قابلة للمعاينة" /><small className="field-hint">تظهر في ملاحظات شحنة درب السبيل.</small></label>
       {(!quantityValid || !amountValid) && <p className="field-hint-error" role="alert">تحقّق من الكمية والمبالغ: الكمية عدد صحيح موجب، والمبالغ لا تقل عن صفر.</p>}
       {currentQuote && collectionValid && <div className="payment-method-card" aria-live="polite"><strong>المتبقي على الزبون</strong><span>{money(Math.max(0,total - form.paid))}</span>{form.paid > 0 && <small>يصل المتبقي للسائق في الملاحظات. مبلغ التحصيل الآلي لدى درب السبيل يشمل كامل الطلب، فنسّق مع السائق قبل التحصيل.</small>}</div>}
@@ -227,5 +229,5 @@ export default function OrderForm({ initial, carrierEdit = false, onClose, onCre
           <span key={entry.key}>{entry.name}: {entry.shortage === null ? 'الكمية غير مسجّلة' : `ناقص ${entry.shortage} من الجاهز`}</span>)}
         <label><input type="checkbox" checked={stockAcknowledged} onChange={event => setStockAcknowledged(event.target.checked)} /> راجعت التنبيه وأريد المتابعة</label>
       </div>}
-      <div className="confirm-items">{items.map((item, index) => <div key={index}><span>{item.product} × {item.quantity}</span><strong>{money(item.unitPrice * item.quantity)}</strong></div>)}</div><div className="confirm-details"><span>{form.city}، {form.area}</span><strong>{money(currentQuote?.deliveryFee || 0)} توصيل</strong></div><div className="confirm-details"><span>إجمالي الطلب</span><strong>{money(total)}</strong></div><div className="confirm-details"><span>{method} · المتبقي</span><strong>{money(Math.max(0,total - form.paid))}</strong></div><div className="confirm-actions"><button className="btn ghost" onClick={() => setConfirm(false)}>مراجعة</button><button className="btn primary" disabled={busy || (needsStockAcknowledgment && !stockAcknowledged)} onClick={() => { setConfirm(false); onCreate({ ...form, deliveryFee: currentQuote?.deliveryFee || 0 }); }}>{busy ? 'جاري الإرسال…' : 'تأكيد وإرسال'}</button></div></div></div>}</div>;
+      <div className="confirm-items">{items.map((item, index) => <div key={index}><span>{item.product} × {item.quantity}</span><strong>{money(item.unitPrice * item.quantity)}</strong></div>)}</div><div className="confirm-details"><span>{form.city}، {form.area}</span><strong>{money(currentQuote?.deliveryFee || 0)} توصيل</strong></div><div className="confirm-details"><span>إجمالي الطلب</span><strong>{money(total)}</strong></div><div className="confirm-details"><span>{method} · المتبقي</span><strong>{money(Math.max(0,total - form.paid))}</strong></div>{replacement && <label className="field"><span><input type="checkbox" checked={technicalConfirmed} onChange={(event) => setTechnicalConfirmed(event.target.checked)} /> نأكد إن السبب خلل فني والزبون ما زال يبي الطلب.</span></label>}<div className="confirm-actions"><button className="btn ghost" onClick={() => setConfirm(false)}>مراجعة</button><button className="btn primary" disabled={busy || (needsStockAcknowledgment && !stockAcknowledged) || Boolean(replacement && !technicalConfirmed)} onClick={() => { setConfirm(false); onCreate({ ...form, ...(replacement ? { technicalReplacementConfirmed: technicalConfirmed } : {}), deliveryFee: currentQuote?.deliveryFee || 0 }); }}>{busy ? 'جاري الإرسال…' : 'تأكيد وإرسال'}</button></div></div></div>}</div>;
 }

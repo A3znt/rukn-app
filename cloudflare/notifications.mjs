@@ -1,4 +1,5 @@
 import { buildPushPayload } from '@block65/webcrypto-web-push';
+import { isReturnInTransit } from '../shared/return-replacement.mjs';
 import { binding, ordersStore } from './runtime.mjs';
 
 const agentIdValid = (id) => /^[a-f0-9-]{36}$/i.test(String(id || ''));
@@ -18,12 +19,12 @@ export function carrierEvent(record) {
   const status = normalizeStatus(record?.status);
   const timelineStatus = normalizeStatus(latest?.status || latest?.type);
   const selected = [status, ...(status ? [] : [timelineStatus])].find((value) =>
-    ['postponed', 'deferred', 'rescheduled', 'delayed', 'مؤجل', 'مؤجلة', 'تم_التأجيل',
+    isReturnInTransit(value) || ['postponed', 'deferred', 'rescheduled', 'delayed', 'مؤجل', 'مؤجلة', 'تم_التأجيل',
       'failed', 'undelivered', 'delivery_failed', 'attempt_failed', 'تعذر', 'تعذر_التسليم', 'فشل_التوصيل',
       'cancelled', 'canceled', 'ملغي', 'ملغية', 'تم_الإلغاء',
       'returned', 'return', 'مرتجع', 'راجعة', 'راجع'].includes(value));
   if (!selected) return null;
-  const kind = ['postponed', 'deferred', 'rescheduled', 'delayed', 'مؤجل', 'مؤجلة', 'تم_التأجيل'].includes(selected)
+  const kind = isReturnInTransit(selected) ? 'returning' : ['postponed', 'deferred', 'rescheduled', 'delayed', 'مؤجل', 'مؤجلة', 'تم_التأجيل'].includes(selected)
     ? 'postponed' : ['cancelled', 'canceled', 'ملغي', 'ملغية', 'تم_الإلغاء'].includes(selected) ? 'cancelled'
       : ['returned', 'return', 'مرتجع', 'راجعة', 'راجع'].includes(selected) ? 'returned' : 'delivery_failed';
   const matchingTimeline = timelineStatus === selected ? latest : entries.findLast((item) => normalizeStatus(item?.status || item?.type) === selected);
@@ -174,7 +175,7 @@ export async function createCarrierNotification(order, event) {
   const signature = `${order.id}\n${event.kind}\n${event.reason}\n${event.eventId}`;
   const id = (await pushKey(signature)).slice(5);
   const title = event.kind === 'postponed' ? 'طلبية مؤجّلة' : event.kind === 'cancelled' ? 'طلبية ملغية'
-    : event.kind === 'returned' ? 'طلبية راجعة' : 'تعذّر توصيل الطلبية';
+    : event.kind === 'returning' ? 'طلبية راجعة في الطريق' : event.kind === 'returned' ? 'طلبية راجعة' : 'تعذّر توصيل الطلبية';
   const number = order.orderNumber || order.id.slice(0, 8);
   const location = [order.city, order.area].filter(Boolean).join('، ');
   const body = `${number} · ${order.customer}${location ? ` · ${location}` : ''}${order.shipmentReference ? ` · درب السبيل ${order.shipmentReference}` : ''} · ${event.reason ? `السبب: ${event.reason}` : 'السبب غير متوفر بعد.'}`;
