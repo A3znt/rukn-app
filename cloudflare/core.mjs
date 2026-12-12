@@ -799,10 +799,13 @@ export async function removeOrder(id) {
     darbStatus: record ? 'deleted' : 'already_deleted', shippingError: '' });
 }
 
-export async function syncOrder(id, { requireFound = false, requireStatus = false } = {}) {
+export async function syncOrder(id, { requireFound = false, requireStatus = false, snapshot, inspect } = {}) {
   const entry = await readOrder(id);
   if (!entry?.data?.shipmentReference || entry.data.deletedAt || entry.data.carrierDeletedAt || (entry.data.status === 'attention' && entry.data.darbStatus !== 'not_found')) return entry?.data || null;
-  const record = await findStoredShipment(entry.data, { confirmAbsence: true });
+  const record = snapshot && snapshot._id === entry.data.shipmentId && snapshot.reference &&
+    String(snapshot.reference) === String(entry.data.shipmentReference) && snapshot.status && snapshot.status !== 'deleted'
+    ? snapshot : await findStoredShipment(entry.data, { confirmAbsence: true });
+  if (record && inspect) inspect(record);
   const status = String(record?.status || '').trim();
   if (!record || status.toLowerCase() === 'deleted') {
     const now = new Date().toISOString();
@@ -882,7 +885,7 @@ export async function syncOrder(id, { requireFound = false, requireStatus = fals
         .filter((recipient) => recipient === 'admin' || /^[a-f0-9-]{36}$/i.test(String(recipient || ''))))];
       await Promise.all(recipients.map((recipient) => createRecipientNotification(recipient, `carrier-status:${id}:${saved.darbStatus}`, {
         kind: 'carrier_status', orderId: id, title: `${titles[updates.status]} · ${saved.orderNumber || orderNumberFromId(id)}`,
-        body: `${saved.customer} · ${saved.city}${saved.area ? `، ${saved.area}` : ''} · درب السبيل ${saved.shipmentReference}${updates.status === 'delivered' && recipient !== 'admin' ? ' · أُضيفت عمولتك 15 د.ل' : ''}`,
+        body: `${saved.customer} · ${saved.city}${saved.area ? `، ${saved.area}` : ''} · درب السبيل ${saved.shipmentReference}${updates.status === 'delivered' && recipient === saved.agentId && saved.commissionEarnedAt && !latest.commissionEarnedAt ? ' · أُضيفت عمولتك 15 د.ل' : ''}`,
         phone: saved.phone, shipmentReference: saved.shipmentReference,
       })));
     } catch (error) { console.error('Carrier status notification failed', id, error instanceof Error ? error.message : error); }

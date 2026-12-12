@@ -35,6 +35,7 @@ import ReplacementSuggestions from './ReplacementSuggestions';
 import { buildReplacementSuggestions, type ReplacementSuggestion } from './replacement-orders.mjs';
 import OrderFollowUp from './OrderFollowUp';
 import { buildActionQueue } from './action-queue.mjs';
+import ReviewDesk from './ReviewDesk';
 import TeamPage from './TeamPage';
 import AgentSettingsPage from './AgentSettingsPage';
 import WalletPage from './WalletPage';
@@ -533,7 +534,7 @@ function App() {
           <section className="hero" aria-label="ملخص مساحة العمل">
             <div className="hero-copy">
               <div className="eyebrow"><span className="pulse-dot" /> مساحة عمل ركن <span className="hero-date">{today}</span></div>
-              <h1>أهلًا، {data.actor.name}<br /><em>لوحة شغل اليوم</em></h1>
+              <h1>أهلًا، {data.actor.name}<br /><em>نظرة على اليوم</em></h1>
               <p>تابع طلبياتك والشحن والمخزون من مكان واحد.</p>
               <button className="btn light" onClick={() => setFormOpen(true)}><Plus size={19} /> تسجيل طلب جديد <ArrowLeft size={18} /></button>
             </div>
@@ -544,10 +545,11 @@ function App() {
               <small>تتجدد البيانات تلقائيًا كل خمس دقائق</small>
             </div>
           </section>
-          <section className={`queue-spotlight${actionQueue.length ? ' has-queue' : ''}`} aria-label="متابعة الطلبات"><span className="queue-spotlight-icon" aria-hidden="true"><CircleAlert size={21} /></span><div className="queue-spotlight-copy"><strong>تحتاج إجراء · {actionQueue.length}</strong><small>شوف شن يستنى مراجعتك ومن بيتابعه.</small></div><button type="button" className="btn ghost" onClick={() => navigate('attention')}>فتح قائمة المتابعة <ArrowLeft size={16} aria-hidden="true" /></button></section>
-          {smsCreditFailures > 0 && <div className="notice sms-credit-warning" role="alert"><CircleAlert size={20} /><span><strong>تعذّر إرسال رسائل {smsCreditFailures} طلب.</strong> رِسالة أبلغت أن الرصيد لم يكفِ وقت الإرسال. {data.actor.role === 'admin' ? 'اشحن الرصيد ثم افتح الطلبات لإعادة إرسال الرسائل الفاشلة.' : 'أبلغ المدير بشحن الرصيد، وبعدها افتح طلبك لإعادة الإرسال.'}</span>{data.actor.role === 'admin' && <a href="https://dashboard.resala.ly/" target="_blank" rel="noopener noreferrer">فتح رِسالة <ArrowUpLeft size={16} /></a>}</div>}
-          {uncertainSmsCount > 0 && <div className="notice attention" role="alert"><CircleAlert size={20} /><span><strong>حالة رسائل {uncertainSmsCount} طلب غير مؤكدة.</strong> {data.actor.role === 'admin' ? 'راجع سجل رِسالة قبل أي إعادة؛ قد تكون الرسائل وصلت.' : 'أبلغ المدير ليتحقق من سجل رِسالة قبل أي إعادة.'}</span><button onClick={() => navigate('orders')}>عرض الطلبات <ArrowLeft size={16} /></button></div>}
-          {phoneSupported && !phoneEnabled && <div className="notice notification-invite"><Bell size={20} /><span><strong>تحديثات ركن توصلك على الهاتف.</strong> فعّل الإشعارات لتصلك الرسائل وتحديثات الطلبات حتى لو ركن مقفول.</span><button onClick={() => setNotificationsOpen(true)}>تفعيل الإشعارات <ArrowLeft size={16} /></button></div>}
+          {data.actor.role === 'admin' && <ReviewDesk data={data} open={setSelected} team={()=>navigate('team')} />}
+          <section className={`queue-spotlight${actionQueue.length ? ' has-queue' : ''}`} aria-label="متابعة الطلبات"><span className="queue-spotlight-icon" aria-hidden="true"><CircleAlert size={21} /></span><div className="queue-spotlight-copy"><strong>تحتاج إجراء · {actionQueue.length}</strong><small>راجع الطلبات وحدّد الخطوة التالية.</small></div><button type="button" className="btn ghost" onClick={() => navigate('attention')}>فتح قائمة المتابعة <ArrowLeft size={16} aria-hidden="true" /></button></section>
+          {!data.shippingReport && smsCreditFailures > 0 && <div className="notice sms-credit-warning" role="alert"><CircleAlert size={20} /><span><strong>تعذّر إرسال رسائل {smsCreditFailures} طلب.</strong> رِسالة أبلغت أن الرصيد لم يكفِ وقت الإرسال. {data.actor.role === 'admin' ? 'اشحن الرصيد ثم افتح الطلبات لإعادة إرسال الرسائل الفاشلة.' : 'أبلغ المدير بشحن الرصيد، وبعدها افتح طلبك لإعادة الإرسال.'}</span>{data.actor.role === 'admin' && <a href="https://dashboard.resala.ly/" target="_blank" rel="noopener noreferrer">فتح رِسالة <ArrowUpLeft size={16} /></a>}</div>}
+          {!data.shippingReport && uncertainSmsCount > 0 && <div className="notice attention" role="alert"><CircleAlert size={20} /><span><strong>حالة رسائل {uncertainSmsCount} طلب غير مؤكدة.</strong> {data.actor.role === 'admin' ? 'راجع سجل رِسالة قبل أي إعادة؛ قد تكون الرسائل وصلت.' : 'أبلغ المدير ليتحقق من سجل رِسالة قبل أي إعادة.'}</span><button onClick={() => navigate('orders')}>عرض الطلبات <ArrowLeft size={16} /></button></div>}
+          {phoneSupported && !phoneEnabled && <div className="notice notification-invite"><Bell size={20} /><span><strong>تحديثات ركن توصلك على الهاتف.</strong> فعّل الإشعارات لتصلك الرسائل وتحديثات الطلبات حتى لو ركن مقفول.</span><button onClick={() => void enablePhoneNotifications()}>تفعيل الإشعارات <ArrowLeft size={16} /></button></div>}
           {data.actor.role === 'admin' && !data.resalaConfigured && <div className="notice"><MessageCircle size={20} /><span><strong>رسائل الزبائن تنتظر قوالب رسالة.</strong> أضف معرّفَي القالبين المعتمدين على الخادم لتبدأ الرسائل التلقائية.</span><button onClick={() => navigate('settings')}>التفاصيل <ArrowLeft size={16} /></button></div>}
           <button type="button" className="btn ghost rhythm-inventory-quick" onClick={() => navigate('inventory')}><Box size={17} /> عرض المخزون والتصنيع</button>
           <div className="section-heading"><div><span className="overline">ملخص الطلبات</span><h2>أرقامك بنظرة واحدة</h2></div><span className="muted">تتحدث تلقائيًا مع كل طلب</span></div>

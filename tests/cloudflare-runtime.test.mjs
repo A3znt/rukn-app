@@ -1521,3 +1521,37 @@ test('inbound return statuses trigger a separate notification from completed ret
   assert.equal(carrierEvent({ status: 'راجعة في الطريق' }).kind, 'returning');
   assert.equal(carrierEvent({ status: 'returned' }).kind, 'returned');
 });
+
+test('73 shipments sync twice by exact ID in two pages per run without duplicating earnings', async () => {
+  const before=globalThis.fetch;
+  const {default: scheduled,invoiceTotal}=await import('../cloudflare/sync.mjs');
+  const {syncReport}=await import('../cloudflare/carrier-sync-state.mjs');
+  const rows=Array.from({length:73},(_,i)=>({_id:'carrier'+i,reference:'TEST'+i,status:i===72?'completed':'pending',
+    invoices:[{items:[{type:'product',amount:350,quantity:2},{type:'shipping',amount:20},{type:'package-charge',amount:5},{type:'payment',amount:-80}]}]})).reverse();
+  assert.equal(invoiceTotal({invoices:[{items:[{type:'shipping',amount:8,currency:'usd'}]}]}),null);
+  const calls=[];
+  globalThis.fetch=async url=>{
+    const offset=Number(new URL(url).searchParams.get('offset'));
+    calls.push(offset);
+    return Response.json({status:true,data:{results:rows.slice(offset,offset+50)}});
+  };
+  try {
+    await withContext({DB:fakeD1(),APP_TOKEN:'fixture',DARB_API_KEY:'fake',DARB_ACCOUNT_ID:'fake'},async()=>{
+      let id;
+      for(let i=0;i<73;i++){
+        id=crypto.randomUUID();
+        await ordersStore().setJSON('orders/'+id,{id,agentId:'bbbbbbba-bbbb-4bbb-bbbb-bbbbbbbbbbbb',createdAt:'2026-12-03T12:00:00Z',status:'confirmed',darbStatus:'pending',shipmentId:'carrier'+i,shipmentReference:'TEST'+i});
+      }
+      await scheduled();
+      const report=await syncReport();
+      assert.equal(report.succeeded,73);
+      assert.equal(report.invoices[id],725);
+      const saved=await ordersStore().get('orders/'+id);
+      assert.equal(saved.status,'delivered');
+      assert.equal(saved.commissionAmount,15);
+      await scheduled();
+      assert.equal((await ordersStore().get('orders/'+id)).commissionEarnedAt,saved.commissionEarnedAt);
+      assert.deepEqual(calls,[0,50,0,50]);
+    });
+  } finally {globalThis.fetch=before;}
+});

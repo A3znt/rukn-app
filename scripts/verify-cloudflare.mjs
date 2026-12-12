@@ -24,17 +24,22 @@ const adminCookie = cookie(adminLogin.response, 'daftar_session');
 if (!adminCookie) throw new Error('Admin session cookie missing.');
 const { data: bootstrap } = await post('/api/orders', { action: 'bootstrap' }, adminCookie);
 if (bootstrap.data.actor.role !== 'admin' || !Array.isArray(bootstrap.data.orders) || bootstrap.data.agents.length < 2) throw new Error('Admin bootstrap failed.');
+let checkedAccounts = 0;
+let disabledSkipped = 0;
 for (const [name, account] of Object.entries(credentials)) {
+  const agent = bootstrap.data.agents.find(row => row.username === account.username);
+  if (agent?.enabled === false) { disabledSkipped++; continue; }
   const login = await post('/api/auth', { username: account.username, password: account.password });
   const agentCookie = cookie(login.response, 'daftar_agent_session');
   if (!agentCookie) throw new Error(`${name} session cookie missing.`);
   const result = await post('/api/orders', { action: 'bootstrap' }, agentCookie);
-  if (result.data.data.actor.role !== 'agent') throw new Error(`${name} account not recognized.`);
+  if (result.data.data.actor.role !== 'agent' || result.data.data.actor.id !== agent?.id || result.data.data.shippingReport != null) throw new Error(`${name} account not recognized.`);
+  checkedAccounts++;
 }
 const packages = await post('/api/orders', { action: 'packages' }, adminCookie);
 const locations = await post('/api/orders', { action: 'deliveryLocations' }, adminCookie);
 const products = await post('/api/orders', { action: 'warehouseProducts' }, adminCookie);
 if (!packages.data.data.length || !locations.data.data.length || !products.data.data.length) throw new Error('Darb catalog is empty.');
-console.log(JSON.stringify({ status: 'ok', activeOrders: bootstrap.data.orders.length, agents: bootstrap.data.agents.length,
+console.log(JSON.stringify({ status: 'ok', checkedAccounts, disabledSkipped, activeOrders: bootstrap.data.orders.length, agents: bootstrap.data.agents.length,
   resalaConfigured: bootstrap.data.resalaConfigured, packages: packages.data.data.length,
   cities: locations.data.data.length, products: products.data.data.length }));

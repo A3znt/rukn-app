@@ -1,3 +1,4 @@
+import { ordersStore } from './runtime.mjs';
 import { canSettleOrderCommission, carrierArchivedOrder } from './order-accounting.mjs';
 import { carrierRevision, syncReport } from './carrier-sync-state.mjs';
 import { carrierHistory } from './carrier-history.mjs';
@@ -48,6 +49,7 @@ export default async function handler(request) {
         const orders = isAdmin ? allOrders : allOrders.filter((order) => order.agentId === actor.id || order.createdById === actor.id);
         const assignedOrders = isAdmin ? allOrders : allOrders.filter((order) => order.agentId === actor.id);
         const agents = isAdmin ? await listAgents() : [];
+        const devices = isAdmin ? (await ordersStore().listValues({ prefix: 'push/' })).filter(d => d.value?.subscription) : [];
         const walletEntries = isAdmin ? [] : assignedOrders.filter((order) => !order.deletedAt || order.commissionEarnedAt || order.commissionPaidAt).map((order) => ({
           orderId: order.id, orderNumber: order.orderNumber, customer: order.customer,
           product: order.items?.length > 1 ? `${order.product} + ${order.items.length - 1} منتج` : order.product,
@@ -57,7 +59,7 @@ export default async function handler(request) {
         }));
         return json({ ok: true, data: { actor, shippingRevision, shippingReport: isAdmin ? await syncReport() : null, orders: orders.filter(o => !o.deletedAt), settings: await settings(), resalaConfigured: resalaReady(),
           notifications: await listNotifications(actor.id), vapidPublicKey: env('VAPID_PUBLIC_KEY'),
-          agents: agents.map((agent) => ({ ...publicAgent(agent), ...commissionSummary(allOrders.filter((order) => order.agentId === agent.id)) })),
+          agents: agents.map((agent) => ({ ...publicAgent(agent), devices: devices.filter(d => d.value.agentId === agent.id).length, ...commissionSummary(allOrders.filter((order) => order.agentId === agent.id)) })),
           commission: commissionSummary(assignedOrders), walletEntries,
           payoutProfile: isAdmin ? null : await getPayoutProfile(actor.id),
           payoutRequests: await listPayoutRequests(isAdmin ? '' : actor.id),
