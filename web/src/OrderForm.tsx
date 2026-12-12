@@ -1,24 +1,36 @@
+import QuickEntry from './QuickEntry';
+import { digits, loadDraft, saveDraft } from './intake';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Box, Check, CircleAlert, Plus, RefreshCw, Trash2, Truck, X } from 'lucide-react';
-import { api, money, orderTotal, type Actor, type AgentSummary, type OrderInput, type OrderItem, type Package, type WarehouseProduct } from './api';
+import { api, money, orderTotal, type Actor, type Order, type AgentSummary, type OrderInput, type OrderItem, type Package, type WarehouseProduct } from './api';
 import { stockKey, stockWarnings, type StockRow } from '../../shared/inventory.mjs';
 import './inventory.css';
 import { localPhone } from '../../shared/phone.mjs';
 
 interface Location { city: string; areas: string[] }
 interface Quote { serviceId: string; deliveryFee: number; components: { label: string; amount: number }[] }
-interface Props { initial?: OrderInput; replacement?: OrderInput; replacementOfNumber?: string; carrierEdit?: boolean; onClose: () => void; onCreate: (order: OrderInput) => void; busy: boolean; defaultServiceId: string; agents: AgentSummary[]; actor: Actor }
+interface Props { history?:Order[]; initial?: OrderInput; replacement?: OrderInput; replacementOfNumber?: string; carrierEdit?: boolean; onClose: () => void; onCreate: (order: OrderInput) => void; busy: boolean; defaultServiceId: string; agents: AgentSummary[]; actor: Actor }
 interface CustomerPhoneSummary { count: number; delivered: number; notReceived: number; latestStatus: string; latestReason: string }
 type Catalog = { locations: Location[]; packages: Package[]; products: WarehouseProduct[] };
 let catalogCache: { value: Catalog; expiresAt: number } | null = null;
 const cachedCatalog = () => catalogCache && catalogCache.expiresAt > Date.now() ? catalogCache.value : null;
 
-export default function OrderForm({ initial, replacement, replacementOfNumber, carrierEdit = false, onClose, onCreate, busy, defaultServiceId, agents, actor }: Props) {
-  const [form, setForm] = useState<OrderInput>(() => {
+export default function OrderForm({ history=[], initial, replacement, replacementOfNumber, carrierEdit = false, onClose, onCreate, busy, defaultServiceId, agents, actor }: Props) {
+  const [blank] = useState<OrderInput>(() => {
     const base: OrderInput = initial ?? replacement ?? { id: crypto.randomUUID(), source: 'facebook', customer: '', phone: '', additionalPhones: [], city: '', area: '', address: '', product: '', warehouseProductId: '', warehouseVariantId: '', quantity: 1, unitPrice: 0, deliveryFee: 0, paid: 0, weightKg: 0, notes: '', serviceId: defaultServiceId };
     return { ...base, phone: localPhone(base.phone), additionalPhones: base.additionalPhones?.map(localPhone), items: base.items?.length ? base.items : [{ product: base.product, quantity: base.quantity,
       unitPrice: base.unitPrice, warehouseProductId: base.warehouseProductId, warehouseVariantId: base.warehouseVariantId }] };
   });
+  const drafting=!initial&&!replacement;
+  const [form,setForm]=useState<OrderInput>(()=>drafting ? loadDraft(actor)??blank : blank);
+  const [saved,setSaved]=useState('');
+  const [restored,setRestored]=useState(drafting&&form.id!==blank.id);
+  useEffect(()=>{
+    if(!drafting)return;
+    const filled=Boolean(form.phone||form.customer||form.city||form.address||form.notes||form.paid||form.items?.some(i=>i.warehouseProductId)||form.additionalPhones?.some(Boolean));
+    const ok=saveDraft(actor,filled?form:undefined);
+    setSaved(!filled?'':ok?'محفوظة في هذا التبويب · 12 ساعة':'تعذّر حفظ المسودة');
+  },[form,drafting,actor.id]);
   const [locations, setLocations] = useState<Location[]>(() => cachedCatalog()?.locations || []);
   const [packages, setPackages] = useState<Package[]>(() => cachedCatalog()?.packages || []);
   const [products, setProducts] = useState<WarehouseProduct[]>(() => cachedCatalog()?.products || []);
@@ -86,10 +98,20 @@ export default function OrderForm({ initial, replacement, replacementOfNumber, c
   }
   useEffect(() => { void loadDarb(); }, []);
   const quoteInput = useMemo(() => JSON.stringify({ city: form.city, area: form.area,
-    address: form.address, paymentMethod: method, items: form.items, serviceId: form.serviceId }),
-  [form.city, form.area, form.address, form.items, form.serviceId, method]);
+    address: form.address, paymentMethod: method, items: form.items, serviceId: form.serviceId, weightKg:form.weightKg, paid:form.paid }),
+  [form.city, form.area, form.address, form.items, form.serviceId, method, form.weightKg, form.paid]);
   const normalizedPhone = form.phone.replace(/[\s()+-]/g, '');
   const phoneValid = /^(?:0|218)(?:91|92|93|94)\d{7}$/.test(normalizedPhone);
+  const previous=drafting&&phoneValid&&!form.customer&&!form.city&&!form.address ? history.filter(o=>o.status==='delivered'&&localPhone(o.phone)===localPhone(normalizedPhone)&&locations.some(l=>l.city===o.city&&l.areas.includes(o.area))).sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt))[0]:undefined;
+  const frequent=useMemo(()=>{
+    const counts=new Map<string,number>();
+    for(const o of history)if(!['cancelled','returned'].includes(o.status))for(const item of o.items?.length?o.items:[o]){
+      const id=item.warehouseProductId;
+      if(id)counts.set(id,(counts.get(id)||0)+1);
+    }
+    return products.filter(p=>counts.has(p.id)&&p.isPublished&&!p.isBlocked&&p.variants.length===1&&p.salePrice>0)
+      .sort((a,b)=>(counts.get(b.id)||0)-(counts.get(a.id)||0)).slice(0,3);
+  },[history,products]);
   const [phoneHistory, setPhoneHistory] = useState<CustomerPhoneSummary | null>(null);
   const [phoneHistoryError, setPhoneHistoryError] = useState('');
   useEffect(() => {
@@ -126,10 +148,24 @@ export default function OrderForm({ initial, replacement, replacementOfNumber, c
     Number.isFinite(number) && number >= 0 && number <= 10000000);
   const quantityValid = items.length > 0 && items.length <= 8 && items.every((item) => Number.isInteger(item.quantity) && item.quantity >= 1 && item.quantity <= 10000);
   const serviceAvailable = packages.some((item) => item._id === form.serviceId && !item.attributes?.includes('deposit'));
-  const ready = Boolean(method.trim() && form.customer.trim().length >= 2 && phoneValid && extraPhonesValid && weightValid && form.city && form.area && form.address.trim() &&
+  const ready = Boolean(method.trim() && form.customer.trim().length >= 2 && phoneValid && extraPhonesValid && weightValid && form.city && form.area && selectedLocation?.areas.includes(form.area) && form.address.trim() && (!drafting || !form.agentId || agents.some(a=>a.enabled&&a.id===form.agentId)) &&
     items.every((item) => { const product = products.find((row) => row.id === item.warehouseProductId);
       return product?.isPublished && !product.isBlocked && product.variants.some((variant) => variant.id === item.warehouseVariantId); }) && serviceAvailable &&
     quantityValid && amountValid && !loading && !loadError);
+  const missing: [string,number][]=[];
+  if(form.customer.trim().length<2)missing.push(['اسم الزبون',0]);
+  if(!phoneValid)missing.push(['الهاتف الأساسي',0]);
+  if(!extraPhonesValid)missing.push(['الأرقام الإضافية',0]);
+  if(drafting&&form.agentId&&!agents.some(a=>a.enabled&&a.id===form.agentId))missing.push(['المندوبة',0]);
+  if(!selectedLocation)missing.push(['المدينة',1]);
+  else if(!form.area||!selectedLocation.areas.includes(form.area))missing.push(['المنطقة',1]);
+  if(!form.address.trim())missing.push(['العنوان التفصيلي',1]);
+  if(items.some(i=>!products.some(p=>p.isPublished&&!p.isBlocked&&p.id===i.warehouseProductId&&p.variants.some(v=>v.id===i.warehouseVariantId))))missing.push(['المنتج والقياس',2]);
+  if(!quantityValid)missing.push(['الكمية',2]);
+  if(!weightValid)missing.push(['الوزن',3]);
+  if(!amountValid)missing.push(['الأسعار أو الدفعة',3]);
+  if(!serviceAvailable)missing.push(['خدمة التوصيل',3]);
+  if(!method.trim())missing.push(['طريقة الدفع',3]);
   const currentQuote = ready && quote?.input === quoteInput ? quote.value : null;
   useEffect(() => {
     setQuote(null); setQuoteError('');
@@ -171,20 +207,27 @@ export default function OrderForm({ initial, replacement, replacementOfNumber, c
   return <div className="drawer-layer"><button className="drawer-scrim" aria-label="إغلاق" onClick={onClose} /><section className="drawer form-drawer" role="dialog" aria-modal="true" aria-label={initial ? 'تعديل الطلب' : 'إنشاء طلب جديد'}>
     <div className="drawer-head"><div><span className="overline">{initial ? 'تعديل طلب · درب السبيل' : 'طلب جديد · درب السبيل'}</span><h2>{initial ? 'تعديل الطلب' : replacement ? 'تجهيز طلبية بديلة' : 'إنشاء شحنة'}</h2></div><button ref={closeButtonRef} className="icon-button" onClick={onClose} aria-label="إغلاق"><X size={21} /></button></div>
     <div className="drawer-body order-form-new">
+      {drafting && <QuickEntry form={form} products={products} locations={locations} saved={saved} restored={restored}
+        apply={patch=>{setForm(old=>({...old,...patch}));setAreaQuery('')}}
+        discard={()=>{setForm({...blank,id:crypto.randomUUID()});setRestored(false);setAreaQuery('');setCustomMethod(false);setQuote(null)}}/>}
+      {drafting && form.agentId && !agents.some(a=>a.enabled&&a.id===form.agentId) && <p role="alert">المندوبة في المسودة غير متاحة. اختر مندوبة أخرى.</p>}
       {carrierEdit && <div className="carrier-edit-note" role="note"><Truck size={18} /><span>سيُحدَّث هذا الطلب في درب السبيل أولًا، ثم في ركن. التعديل متاح ما دامت الشحنة معلّقة لدى الشركة.</span></div>}
       {loadError && <div className="form-error"><CircleAlert size={18} />{loadError}<button className="btn ghost" onClick={() => void loadDarb(true)}>إعادة المحاولة</button></div>}
       {loading && <div className="form-loading"><RefreshCw size={18} className="spin" /> نجلب المنتجات والأماكن والخدمات من درب السبيل…</div>}
       <div className="form-section-title"><span>01</span><div><strong>الزبون والمصدر</strong><small>بيانات الطلب من محادثتك</small></div></div>
       <div className="source-picker"><button type="button" aria-pressed={form.source === 'facebook'} className={form.source === 'facebook' ? 'selected' : ''} onClick={() => set('source', 'facebook')}>فيسبوك</button><button type="button" aria-pressed={form.source === 'instagram'} className={form.source === 'instagram' ? 'selected' : ''} onClick={() => set('source', 'instagram')}>إنستغرام</button></div>
-      <div className="field-grid"><label className="field">اسم الزبون<input value={form.customer} maxLength={160} onChange={(e) => set('customer', e.target.value)} placeholder="الاسم الكامل" />{form.customer.trim().length === 1 && <small className="field-hint-error">أدخل اسم الزبون الكامل.</small>}</label><label className="field">رقم الهاتف<input value={form.phone} onChange={(e) => set('phone', e.target.value)} placeholder="0912345678" type="tel" inputMode="tel" autoComplete="tel" dir="ltr" aria-invalid={Boolean(form.phone.trim() && !phoneValid)} />{form.phone.trim() && !phoneValid && <small className="field-hint-error">أدخل رقمًا ليبيًا مثل 0912345678 أو +218912345678</small>}</label></div>
+      <div className="field-grid"><label className="field">اسم الزبون<input value={form.customer} maxLength={160} onChange={(e) => set('customer', e.target.value)} placeholder="الاسم الكامل" />{form.customer.trim().length === 1 && <small className="field-hint-error">أدخل اسم الزبون الكامل.</small>}</label><label className="field">رقم الهاتف<input value={form.phone} onChange={(e) => set('phone', digits(e.target.value))} placeholder="0912345678" type="tel" inputMode="tel" autoComplete="tel" dir="ltr" aria-invalid={Boolean(form.phone.trim() && !phoneValid)} />{form.phone.trim() && !phoneValid && <small className="field-hint-error">أدخل رقمًا ليبيًا مثل 0912345678 أو +218912345678</small>}</label></div>
       {phoneValid && !initial && <div className={phoneHistory?.count ? 'customer-repeat-warning' : 'field-hint'} role="status">{phoneHistoryError || !phoneHistory ? phoneHistoryError || 'جارٍ فحص سجل هذا الرقم…' : phoneHistory.count ? `تنبيه: لهذا الرقم ${phoneHistory.count} طلب سابق، منها ${phoneHistory.delivered} مستلم و${phoneHistory.notReceived} لم يستلم.${phoneHistory.latestReason ? ` آخر سبب: ${phoneHistory.latestReason}` : ''} الطلب الجديد مسموح إذا كان مختلفًا؛ النسخة المطابقة لطلب مفتوح تُمنع.` : 'لا توجد طلبات سابقة بهذا الرقم.'}</div>}
-      <div className="extra-phones"><div className="extra-phones-head"><strong>أرقام إضافية للزبون</strong><button type="button" className="btn ghost" disabled={extraPhones.length >= 4} onClick={() => set('additionalPhones', [...extraPhones, ''])}><Plus size={15} /> إضافة رقم</button></div><small>ستظهر كلها لدرّب السبيل كجهات اتصال. رسالة التأكيد تُرسل للرقم الأساسي فقط.</small>{extraPhones.map((number, index) => <div className="extra-phone-row" key={index}><input aria-label={`الرقم الإضافي ${index + 1}`} type="tel" inputMode="tel" dir="ltr" value={number} onChange={(e) => set('additionalPhones', extraPhones.map((old, offset) => offset === index ? e.target.value : old))} placeholder="0912345678" /><button type="button" className="btn ghost" aria-label={`حذف الرقم الإضافي ${index + 1}`} onClick={() => set('additionalPhones', extraPhones.filter((_, offset) => offset !== index))}><Trash2 size={16} /></button>{extraPhoneHistory[normalizedExtras[index]]?.count > 0 && <small className="customer-repeat-warning" role="status">هذا الرقم الإضافي له {extraPhoneHistory[normalizedExtras[index]].count} طلب سابق.</small>}</div>)}{extraPhones.length > 0 && !extraPhonesValid && <small className="field-hint-error" role="alert">تأكد من صحة الأرقام الإضافية وعدم تكرارها.</small>}</div>
+      {previous&&<div className="reuse-box"><small>آخر توصيل ناجح لهذا الرقم · {previous.customer}، {previous.city}، {previous.area}</small><button className="btn ghost" type="button" onClick={()=>{setAreaQuery('');setForm(old=>({...old,customer:previous.customer,city:previous.city,area:previous.area,address:previous.address}))}}>استخدام الاسم والعنوان فقط</button></div>}
+      <div className="extra-phones"><div className="extra-phones-head"><strong>أرقام إضافية للزبون</strong><button type="button" className="btn ghost" disabled={extraPhones.length >= 4} onClick={() => set('additionalPhones', [...extraPhones, ''])}><Plus size={15} /> إضافة رقم</button></div><small>ستظهر كلها لدرّب السبيل كجهات اتصال. رسالة التأكيد تُرسل للرقم الأساسي فقط.</small>{extraPhones.map((number, index) => <div className="extra-phone-row" key={index}><input aria-label={`الرقم الإضافي ${index + 1}`} type="tel" inputMode="tel" dir="ltr" value={number} onChange={(e) => set('additionalPhones', extraPhones.map((old, offset) => offset === index ? digits(e.target.value) : old))} placeholder="0912345678" /><button type="button" className="btn ghost" aria-label={`حذف الرقم الإضافي ${index + 1}`} onClick={() => set('additionalPhones', extraPhones.filter((_, offset) => offset !== index))}><Trash2 size={16} /></button>{extraPhoneHistory[normalizedExtras[index]]?.count > 0 && <small className="customer-repeat-warning" role="status">هذا الرقم الإضافي له {extraPhoneHistory[normalizedExtras[index]].count} طلب سابق.</small>}</div>)}{extraPhones.length > 0 && !extraPhonesValid && <small className="field-hint-error" role="alert">تأكد من صحة الأرقام الإضافية وعدم تكرارها.</small>}</div>
       {replacement && <div className="carrier-edit-note">بديل للطلب <bdi>{replacementOfNumber}</bdi>. راجع بيانات الزبون والتوصيل قبل الإرسال.</div>}
-      {!initial && !replacement && actor.role === 'admin' && <label className="field">المندوبة<select value={form.agentId || ''} onChange={(e) => set('agentId', e.target.value)}><option value="">بدون مندوبة</option>{agents.filter((a) => a.enabled).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>}
+      {!initial && !replacement && actor.role === 'admin' && <label className="field">المندوبة<select value={form.agentId || ''} onChange={(e) => set('agentId', e.target.value)}><option value="">بدون مندوبة</option>{form.agentId&&!agents.some(a=>a.enabled&&a.id===form.agentId)&&<option value={form.agentId} disabled>غير متاحة</option>}{agents.filter((a) => a.enabled).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>}
       <div className="form-section-title"><span>02</span><div><strong>العنوان من درب السبيل</strong><small>اختر مدينة ثم منطقة من القائمة المعتمدة</small></div></div>
       <div className="field-grid"><label className="field">المدينة<select value={form.city} disabled={loading} onChange={(e) => { setForm((old) => ({ ...old, city: e.target.value, area: '' })); setAreaQuery(''); }}><option value="">اختر المدينة</option>{locations.map((item) => <option key={item.city} value={item.city}>{item.city}</option>)}</select></label><label className="field">المنطقة{selectedLocation && selectedLocation.areas.length > 12 && <input type="search" value={areaQuery} onChange={(e) => { setAreaQuery(e.target.value); set('area', ''); }} placeholder="ابحث عن المنطقة" />}<select value={form.area} disabled={!form.city || loading} onChange={(e) => set('area', e.target.value)}><option value="">اختر المنطقة</option>{selectedLocation?.areas.filter((area) => area.includes(areaQuery.trim())).map((area) => <option key={area} value={area}>{area}</option>)}</select></label></div>
       <label className="field">العنوان التفصيلي<input value={form.address} maxLength={160} onChange={(e) => set('address', e.target.value)} placeholder="الشارع وأقرب نقطة دلالة" /></label>
       <div className="form-section-title"><span>03</span><div><strong>المنتجات المطلوبة</strong><small>أضف الأصناف والقياسات من مخزون درب السبيل</small></div></div>
+      {drafting&&!form.warehouseProductId&&frequent.length>0&&<div className="fast-items"><small>الأكثر طلبًا</small>{frequent.map(p=><button key={p.id} type="button" onClick={()=>chooseProduct(0,p.id)}>{p.name} · {money(p.salePrice)}</button>)}</div>}
+      {restored&&items.some(i=>products.some(p=>p.id===i.warehouseProductId&&p.salePrice!==i.unitPrice))&&<small className="customer-repeat-warning">سعر المسودة يختلف عن السعر الحالي. راجع سعر القطعة قبل التأكيد.</small>}
       <div className="order-items">{items.map((item, index) => {
         const product = products.find((row) => row.id === item.warehouseProductId);
         const variant = product?.variants.find((row) => row.id === item.warehouseVariantId);
@@ -221,7 +264,7 @@ export default function OrderForm({ initial, replacement, replacementOfNumber, c
       <div className={`quote-card ${currentQuote ? 'ready' : ''}`}><div><Truck size={19} /><span>سعر التوصيل من درب السبيل</span></div><strong>{currentQuote ? money(currentQuote.deliveryFee) : quoting ? 'جاري الحساب…' : 'أكمل البيانات'}</strong>{currentQuote?.components.map((item, index) => <div className="quote-part" key={index}><span>{item.label}</span><b>{money(item.amount)}</b></div>)}{currentQuote && <small><Check size={14} /> تم حساب السعر حسب المنتج والعنوان والخدمة</small>}{quoteError && <><p className="form-error"><CircleAlert size={16} />{quoteError}</p><button className="btn ghost" onClick={() => setQuoteAttempt((n) => n + 1)}><RefreshCw size={16} /> إعادة حساب السعر</button></>}</div>
       <div className="order-total-preview"><span>إجمالي الطلب مع التوصيل</span><strong>{currentQuote ? money(total) : '—'}</strong></div>
     </div>
-    <div className="drawer-footer"><button className="btn ghost" onClick={onClose}>إلغاء</button><button className="btn primary" disabled={busy || checkingStock || !method.trim() || !currentQuote || quoting || !collectionValid} onClick={() => initial ? currentQuote && onCreate({ ...form, deliveryFee: currentQuote.deliveryFee }) : void reviewStock()}>{carrierEdit ? 'تحديث درب السبيل وركن' : initial ? 'حفظ التعديل' : checkingStock ? 'جاري فحص المخزون…' : 'مراجعة وإنشاء الشحنة'} <ArrowLeft size={17} /></button></div>
+    <div className="drawer-footer">{!loading&&!loadError&&missing.length>0&&<button type="button" className="jump-missing" onClick={e=>e.currentTarget.closest('.form-drawer')?.querySelectorAll('.form-section-title')[missing[0][1]]?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})}>أكمل {missing[0][0]} {missing.length>1?' · باقي '+missing.length+' حقول':''} ↑</button>}<button className="btn ghost" onClick={onClose}>{drafting&&saved?'إغلاق':'إلغاء'}</button><button className="btn primary" disabled={busy || checkingStock || !method.trim() || !currentQuote || quoting || !collectionValid} onClick={() => initial ? currentQuote && onCreate({ ...form, deliveryFee: currentQuote.deliveryFee }) : void reviewStock()}>{carrierEdit ? 'تحديث درب السبيل وركن' : initial ? 'حفظ التعديل' : checkingStock ? 'جاري فحص المخزون…' : 'مراجعة وإنشاء الشحنة'} <ArrowLeft size={17} /></button></div>
   </section>{confirm && currentQuote && <div className="confirm-layer"><div className="confirm-card" role="dialog" aria-modal="true" aria-label="تأكيد إنشاء الشحنة"><span className="confirm-icon"><Truck size={25} /></span><h3>تأكيد الشحنة</h3><p>سيُرسل طلب <strong>{form.customer}</strong> إلى درب السبيل، ثم رسالة التأكيد للزبون.</p>
       {needsStockAcknowledgment && <div className="inventory-inline warning inventory-confirm-stock">
         <strong>راجعي الجاهز قبل الإرسال</strong>

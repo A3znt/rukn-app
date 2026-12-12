@@ -1,3 +1,4 @@
+import { clearDrafts, saveDraft } from './intake';
 import { canCorrectShipment } from '../../shared/shipment-recovery.mjs';
 import { canAgentDeletePendingShipment, canAgentTrashOrder } from '../../shared/order-trash.mjs';
 import { confirmationText } from '../../shared/confirmation.mjs';
@@ -50,6 +51,8 @@ import { localPhone } from '../../shared/phone.mjs';
 import './rukn-sand.css';
 import './rukn-rhythm.css';
 import './rukn-workbench.css';
+import { Packing, Collections, ParcelArt } from './Operations';
+import './atelier.css';
 
 type View = 'overview' | 'attention' | 'orders' | 'shipping' | 'inventory' | 'wallet' | 'team' | 'settings';
 const navigation = {
@@ -148,6 +151,7 @@ function App() {
     }
   };
   function clearSessionData() {
+    clearDrafts();
     setActingAsAgent('');
     setActingAs('');
     refreshRequest.current += 1;
@@ -429,6 +433,7 @@ function App() {
   async function create(input: OrderInput) {
     try {
       const result = await action(() => api<Order>('createOrder', { order: input }), 'تم حفظ الطلب، افتح التفاصيل لمراجعة حالة الشحنة.');
+      if(result && !replacementSource) saveDraft(data.actor);
       setFormOpen(false); setReplacementSource(null); setSelected(result || null);
     } catch { /* toast explains the error */ }
   }
@@ -537,10 +542,10 @@ function App() {
         {!lastSyncedAt && <div className="initial-data-loading" role="status">{refreshing ? <div className="spinner" /> : <CircleAlert size={20} />}<span>{refreshing ? 'جاري جلب الطلبات والبيانات من الخادم…' : 'لا يمكن عرض أرقام الطلبات حتى ينجح التحديث. اضغط إعادة المحاولة أعلاه.'}</span></div>}
         {lastSyncedAt && view === 'overview' && <>
           <section className="hero" aria-label="ملخص مساحة العمل">
-            <div className="hero-copy">
+            <div className="hero-copy"><ParcelArt/>
               <div className="eyebrow"><span className="pulse-dot" /> مساحة عمل ركن <span className="hero-date">{today}</span></div>
               <h1>أهلًا، {data.actor.name}<br /><em>نظرة على اليوم</em></h1>
-              <p>تابع طلبياتك والشحن والمخزون من مكان واحد.</p>
+              <p>{statusCounts.postponed ? 'عندك '+statusCounts.postponed+' طلب مؤجل للمراجعة' : 'تابع الطلبات والتوصيل من مكان واحد.'}</p>
               <button className="btn light" onClick={() => setFormOpen(true)}><Plus size={19} /> تسجيل طلب جديد <ArrowLeft size={18} /></button>
             </div>
             <div className="hero-summary" aria-label="حالة الطلبات الآن">
@@ -550,6 +555,12 @@ function App() {
               <small>تتجدد البيانات تلقائيًا كل خمس دقائق</small>
             </div>
           </section>
+          <div className="status-shortcuts" role="group" aria-label="الانتقال السريع حسب حالة الطلب">
+            {([['confirmed', 'قيد التجهيز'], ['processing', 'قيد المعالجة'], ['postponed', 'مؤجل'], ['delivered', 'تم التسليم']] as const).map(([status, label]) =>
+              <button type="button" key={status} className={`status-shortcut status-shortcut-${status}`} onClick={() => openOrders(status)} aria-label={`عرض ${statusCounts[status] || 0} طلب بحالة ${label}`}>
+                <span>{label}</span><strong>{statusCounts[status] || 0}</strong><ArrowLeft size={15} aria-hidden="true" />
+              </button>)}
+          </div>
           {data.actor.role === 'admin' && <ReviewDesk data={data} open={setSelected} team={()=>navigate('team')} />}
           <section className={`queue-spotlight${actionQueue.length ? ' has-queue' : ''}`} aria-label="متابعة الطلبات"><span className="queue-spotlight-icon" aria-hidden="true"><CircleAlert size={21} /></span><div className="queue-spotlight-copy"><strong>تحتاج إجراء · {actionQueue.length}</strong><small>راجع الطلبات وحدّد الخطوة التالية.</small></div><button type="button" className="btn ghost" onClick={() => navigate('attention')}>فتح قائمة المتابعة <ArrowLeft size={16} aria-hidden="true" /></button></section>
           {!data.shippingReport && smsCreditFailures > 0 && <div className="notice sms-credit-warning" role="alert"><CircleAlert size={20} /><span><strong>تعذّر إرسال رسائل {smsCreditFailures} طلب.</strong> رِسالة أبلغت أن الرصيد لم يكفِ وقت الإرسال. {data.actor.role === 'admin' ? 'اشحن الرصيد ثم افتح الطلبات لإعادة إرسال الرسائل الفاشلة.' : 'أبلغ المدير بشحن الرصيد، وبعدها افتح طلبك لإعادة الإرسال.'}</span>{data.actor.role === 'admin' && <a href="https://dashboard.resala.ly/" target="_blank" rel="noopener noreferrer">فتح رِسالة <ArrowUpLeft size={16} /></a>}</div>}
@@ -562,12 +573,6 @@ function App() {
             <Metric icon={ClipboardList} label="إجمالي الطلبات" value={String(metrics.total)} note="اضغط لعرض كل الطلبات" tone="teal" onClick={() => openOrders('all')} />
             <Metric icon={Truck} label="طلبات في الطريق" value={String(metrics.onWay)} note="اضغط لعرض الطلبات" tone="blue" onClick={() => openOrders('on_way')} />
             {data.actor.role === 'admin' ? <><Metric icon={CreditCard} label="قيمة الطلبات" value={money(metrics.revenue)} note="باستثناء المرتجع والملغي" tone="amber" /><Metric icon={ArrowDownLeft} label="المتبقي للتحصيل" value={money(metrics.due)} note={`${money(metrics.paid)} تم تحصيلها`} tone="rose" /></> : <><Metric icon={Wallet} label="عمولتي المستحقة" value={money(data.commission.earned)} note="15 د.ل بعد التسليم لكل طلب" tone="amber" /><Metric icon={ArrowDownLeft} label="المتبقي لي" value={money(data.commission.due)} note={`${money(data.commission.paid)} تم صرفها`} tone="rose" /></>}
-          </div>
-          <div className="status-shortcuts" role="group" aria-label="الانتقال السريع حسب حالة الطلب">
-            {([['confirmed', 'قيد التجهيز'], ['processing', 'قيد المعالجة'], ['postponed', 'مؤجل'], ['delivered', 'تم التسليم']] as const).map(([status, label]) =>
-              <button type="button" key={status} className={`status-shortcut status-shortcut-${status}`} onClick={() => openOrders(status)} aria-label={`عرض ${statusCounts[status] || 0} طلب بحالة ${label}`}>
-                <span>{label}</span><strong>{statusCounts[status] || 0}</strong><ArrowLeft size={15} aria-hidden="true" />
-              </button>)}
           </div>
         {data.actor.role === 'admin' && <DailyReviewPanel orders={data.orders} reviewedIds={data.dailyReviewedIds} date={data.dailyReviewDate} busy={busy} onOpen={setSelected} onReview={async (id) => { try { const result = await action(() => api<{ order: Order & { deletedAt?: string } }>('reviewShipment', { id })); setToast(result.order.deletedAt ? 'نُقل الطلب إلى المحذوفات' : 'تم فحص الشحنة في درب السبيل وتسجيل مراجعتها اليوم'); } catch { /* action displays the error */ } }} />}
           <ActivityChart days={weeklyActivity} />
@@ -606,6 +611,7 @@ function App() {
               <button type="button" disabled={!hasFilters} onClick={()=>{setScope(blankScope);setQuery('');setFilter('all');setSelectedOrderIds(new Set())}}>مسح الفلاتر</button>
             </section>
             <div className="filters">{([['all', 'الكل'], ['creating', 'جاري الإنشاء'], ['confirmed', 'قيد التجهيز'], ['processing', 'قيد المعالجة'], ['on_way', 'في الطريق'], ['postponed', 'مؤجل'], ['delivery_failed', 'تعذّر التوصيل'], ['delivered', 'تم التسليم'], ['returned', 'مرتجع'], ['cancelled', 'ملغي'], ['attention', 'يحتاج مراجعة']] as const).filter(([key])=>!scope.active || !['delivered','returned','cancelled'].includes(key)).map(([key, label]) => <button key={key} type="button" className={filter === key ? 'selected' : ''} aria-pressed={filter === key} onClick={() => setFilter(key)}>{label} <small>{key==='all'?scoped.length:scoped.filter(o=>o.status===key).length}</small></button>)}</div>
+            <Packing orders={visible} open={setSelected}/>
             {batchMode && <div className="batch-code-bar"><div><strong>{batchOrders.length} طلبية محددة</strong><small>حدّد من القائمة، أو اختر كل نتائج البحث والتصفية. النسخ والطباعة للنتائج المحددة ضمن الفلاتر الحالية فقط.</small></div><div className="batch-code-actions"><button type="button" className="btn ghost" disabled={!visible.length} onClick={() => toggleAllBatchOrders(visible)}>{visible.length && visible.every((order) => selectedOrderIds.has(order.id)) ? 'إلغاء تحديد النتائج' : `تحديد النتائج (${visible.length})`}</button><button type="button" className="btn ghost" disabled={!batchOrders.length} onClick={() => void copyBatchCodes('rukn')}>نسخ أكواد ركن</button><button type="button" className="btn ghost" disabled={!batchOrders.some((order) => order.shipmentReference)} onClick={() => void copyBatchCodes('darb')}>نسخ أكواد درب السبيل</button><button type="button" className="btn primary" disabled={!batchOrders.length} onClick={() => window.print()}>طباعة الملصقات</button></div></div>}
             {visible.length ? <><OrderList orders={visible.slice(0, visibleLimit)} onSelect={setSelected} batchMode={batchMode} selectedIds={selectedOrderIds} onToggle={toggleBatchOrder} />{visible.length > visibleLimit && <div className="load-more"><span>عرض {visibleLimit} من {visible.length} طلب</span><button type="button" className="btn ghost" onClick={() => setVisibleLimit((value) => value + 30)}>عرض المزيد</button></div>}</> : <Empty title={hasFilters ? 'لا توجد طلبات مطابقة' : 'ما فيش طلبات هنا بعد'} description={hasFilters ? 'جرّب تغيير البحث أو حالة الطلب.' : 'أضف أول طلب جديد.'} onClick={hasFilters ? undefined : () => setFormOpen(true)} />}
           </div>
@@ -634,7 +640,7 @@ function App() {
         </>}
 
         {lastSyncedAt && view === 'inventory' && <InventoryPage editable={data.actor.role === 'admin'} />}
-        {lastSyncedAt && view === 'team' && data.actor.role === 'admin' && <TeamPage agents={data.agents} finance={data.finance} requests={data.payoutRequests} busy={busy} run={action} onEnterAgent={enterAgentAccount} />}
+        {lastSyncedAt && view === 'team' && data.actor.role === 'admin' && <><Collections orders={data.orders} open={setSelected}/><TeamPage agents={data.agents} finance={data.finance} requests={data.payoutRequests} busy={busy} run={action} onEnterAgent={enterAgentAccount} /></>}
         {lastSyncedAt && view === 'wallet' && data.actor.role === 'agent' && <WalletPage entries={data.walletEntries} summary={data.commission} orders={data.orders} profile={data.payoutProfile} requests={data.payoutRequests} busy={busy} onSaveProfile={async (profile) => { await action(() => api('savePayoutProfile', { profile }), 'تم حفظ بيانات الاستلام'); }} onRequestPayout={async () => { await action(() => api('requestPayout'), 'وصل طلب السحب للمدير'); }} onCancelPayout={async (id) => { await action(() => api('cancelPayout', { id }), 'أُلغي طلب السحب'); }} refreshing={refreshing} onRefresh={() => void refresh().catch(() => {})} onOpenOrder={setSelected} />}
         {lastSyncedAt && view === 'settings' && data.actor.role === 'admin' && <SettingsPage settings={data.settings} resalaConfigured={data.resalaConfigured} smsCreditFailures={smsCreditFailures} busy={busy} onSave={async (next) => { try { await action(() => api<Settings>('saveSettings', { settings: next }), 'تم حفظ الإعدادات'); } catch { /* toast */ } }} />}
         {lastSyncedAt && view === 'settings' && data.actor.role === 'agent' && <AgentSettingsPage busy={busy} run={action} />}
@@ -664,7 +670,7 @@ function App() {
       }} />}
     {customerHistoryOpen && <CustomerHistoryPanel onClose={() => setCustomerHistoryOpen(false)} />}
     {editing && <EditOrder order={editing} actor={data.actor} agents={data.agents} busy={busy} close={() => setEditing(null)} save={async form => { try { const result = await action(() => api<Order>('editOrder', { id:editing.id, version:editing.updatedAt, order:form }), 'حُفظت التعديلات'); setEditing(null); setSelected(result); } catch { /* toast */ } }} />}
-    {formOpen && <OrderForm replacement={replacementSource ? replacementDraft(replacementSource, data.settings.serviceId) : undefined} replacementOfNumber={replacementSource ? orderNumber(replacementSource) : undefined} onClose={() => { setFormOpen(false); if (replacementSource) setSelected(replacementSource); setReplacementSource(null); }} onCreate={create} busy={busy} defaultServiceId={data.settings.serviceId} agents={data.agents} actor={data.actor} />}
+    {formOpen && <OrderForm history={data.orders} replacement={replacementSource ? replacementDraft(replacementSource, data.settings.serviceId) : undefined} replacementOfNumber={replacementSource ? orderNumber(replacementSource) : undefined} onClose={() => { setFormOpen(false); if (replacementSource) setSelected(replacementSource); setReplacementSource(null); }} onCreate={create} busy={busy} defaultServiceId={data.settings.serviceId} agents={data.agents} actor={data.actor} />}
     {selected && !editing && <OrderDetails linkedReplacement={data.orders.find((order) => order.replacementOfId === selected.id)} onPrepareReplacement={() => { setReplacementSource(selected); setSelected(null); setFormOpen(true); }} suggestions={replacements.get(selected.id)} onOpenReplacement={setSelected} onEdit={() => setEditing(selected)} order={selected} onClose={() => setSelected(null)} onAction={async (name, params, success) => {
       try {
         const result = await action(() => api<Order>(name, { id: selected.id, ...params }), ['retryMessage', 'syncOrder'].includes(name) ? undefined : success);

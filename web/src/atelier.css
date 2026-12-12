@@ -1,0 +1,69 @@
+.app-shell .hero{isolation:isolate;background:radial-gradient(ellipse at 0 0,#956c43 0,transparent 68%),linear-gradient(115deg,#634335,#35261f);border:1px solid #ffffff19;box-shadow:0 10px 26px #58391b16;border-radius:25px}
+.app-shell .hero-copy{position:relative;isolation:isolate}
+.app-shell .hero-copy h1{letter-spacing:normal;line-height:1.38}
+.app-shell .hero-copy h1 em{color:#f6d59e}
+.app-shell .hero-summary{background:#24180f52;border-color:#fee5ba3b}
+.app-shell .hero .btn.light{background:#ffe5b8;color:#392718;border-radius:14px;box-shadow:0 4px 15px #321a0a26}
+.parcel-art{position:absolute;width:clamp(90px,33%,162px);left:1%;top:13%;z-index:-1;color:#fbe1af;pointer-events:none}
+.app-shell .hero-copy{container-type:inline-size}
+@container (max-width:365px){.parcel-art{width:27%;top:18%}}
+@container (max-width:260px){.parcel-art{display:none}}
+.quick-entry,.ops-box{color:#442f20;border:1px solid #e6d7be;background:linear-gradient(120deg,#f8ecd7,#fffdf8);border-radius:17px;overflow:hidden}
+.quick-entry{margin:0 0 18px;flex-shrink:0}
+.ops-box{margin:12px 15px}
+.ledger-box{margin:0 0 18px}
+.quick-title,.ops-box summary,.draft-line,.ops-box h3,.ops-box article>div,.ledger-row{display:flex;align-items:center;gap:9px}
+.quick-entry button:not(.btn),.ops-box button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.quick-entry .quick-title,.ops-box summary,.ops-box .ledger-row{width:100%;font-weight:700;padding:14px;text-align:right;cursor:pointer;list-style:none}
+.ops-box summary::-webkit-details-marker{display:none}
+.quick-title svg:last-child,.ops-box strong,.ops-box h3 small,.ops-box article b{margin-inline-start:auto}
+.ops-box strong,.ops-box article b{color:#825122;white-space:nowrap;font-size:13px}
+.ops-box svg,.quick-entry svg{flex-shrink:0}
+.ops-box[open] summary>svg:last-child,.quick-title[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
+.ops-body,.quick-body{padding:0 14px 14px;max-height:55dvh;overflow:auto}
+.ops-box small,.quick-entry small{display:block;color:#795f46;font-size:12px;font-weight:500;line-height:1.65}
+.quick-body textarea{width:100%;padding:12px;border:1px solid #d9c5a9;border-radius:12px;font:inherit;background:#fffefa;color:#37291f;resize:vertical}
+.quick-body .btn{width:100%;margin-top:10px}
+.found-fields,.ops-box footer{display:flex;flex-wrap:wrap;gap:6px;margin-block:10px;font-size:13px}
+.found-fields bdi,.ops-box footer button{display:inline-flex;align-items:center;gap:6px;background:#fffdf9;border:1px solid #e4d3b8;border-radius:10px;padding:7px 11px;overflow-wrap:anywhere}
+.draft-line{padding:8px 14px;border-top:1px solid #eadbc5;font-size:12px;flex-wrap:wrap}
+.draft-line small{margin-inline-end:auto}
+.draft-line button{display:flex;align-items:center;gap:5px;min-height:32px}
+.ops-box article{background:#ffffffce;border:1px solid #eadcc7;border-radius:15px;padding:12px;margin-top:8px}
+.ops-box article>div{padding:6px 0;border-top:1px solid #eee4d7;font-size:14px}
+.ops-box h3{font-size:16px;margin:0 0 10px}
+.ops-box footer button{min-height:41px;font-weight:600}
+.ops-box footer button[aria-pressed=true]{background:#523827;color:white}
+.ops-box progress{width:100%;accent-color:#886236;height:10px}
+.ops-box .ledger-row{border-top:1px solid #e6d7c4;font-size:14px;padding:12px 0;flex-wrap:wrap}
+@media(max-width:620px){.app-shell .hero{padding:19px;gap:14px;border-radius:21px}.app-shell .hero h1{margin:9px 0}.app-shell .hero-copy p{margin:7px 0 13px;font-size:13px}.app-shell .hero-summary{padding:12px 15px}.ops-box summary{font-size:14px;gap:7px}.ops-box summary small{font-size:11px}.app-shell .hero-copy .btn.light{width:100%}}
+@media(prefers-reduced-motion:no-preference){
+ .parcel-art .parcel{animation:parcel-float 4s ease-in-out 2}
+ .app-shell .hero,.ops-body,.quick-body,.found-fields,.draft-line,.ops-box article{animation:rk-rise .32s cubic-bezier(.19,1,.28,1) both}
+ .quick-title svg:last-child,.ops-box summary>svg:last-child{transition:transform .25s}
+ .app-shell .review-tabs button,.app-shell .status-shortcut,.app-shell .btn,.ops-box footer button,.quick-title{transition:transform .16s ease,background-color .18s,color .18s}
+ .app-shell :is(.review-tabs button,.status-shortcut,.btn,.tab-create):active,.ops-box footer button:active,.quick-title:active{transform:scale(.96)}
+ .app-shell .metric-grid>*{animation:rk-rise .38s ease-out backwards}
+ .app-shell .metric-grid>:nth-child(2){animation-delay:.05s}.app-shell .metric-grid>:nth-child(3){animation-delay:.1s}.app-shell .metric-grid>:nth-child(4){animation-delay:.15s}
+ @keyframes parcel-float{50%{transform:translateY(-6px)}}
+ @keyframes rk-rise{from{opacity:0;transform:translateY(8px)}}
+}
+@media print{.ops-box,.quick-entry{display:none}}
+
+.drawer-body.order-form-new{grid-auto-rows:max-content;grid-template-columns:minmax(0,1fr)}
+.drawer-body.order-form-new .quick-entry{min-height:max-content;margin-bottom:0}
+.app-shell .hero::before,.app-shell .hero::after{opacity:.09}
+.app-shell .hero-summary small{font-size:12px}
+
+.fast-items,.reuse-box{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.fast-items small,.reuse-box small{flex-basis:100%;font-weight:600;color:#765533}
+.fast-items button{color:#664225;font:inherit;font-size:13px;min-height:42px;border-radius:13px;border:1px solid #dbc4a2;padding:6px 11px;background:#fff7e7}
+.app-shell .hero+.status-shortcuts{margin-block:16px;gap:9px}
+.app-shell .hero+.status-shortcuts button{background:#fffcf6;border:1px solid #e3d8c9;box-shadow:0 3px 14px #5d351609}
+.app-shell .hero+.status-shortcuts .status-shortcut-postponed{background:#fff0d7;color:#80451e}
+@media(max-width:620px){.app-shell .hero+.status-shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.app-shell .hero+.status-shortcuts button{min-width:0;min-height:54px;padding:10px;border-radius:15px}}
+
+.form-drawer .drawer-footer:has(.jump-missing){display:flex;flex-wrap:wrap;row-gap:6px;padding-top:8px}
+.form-drawer .jump-missing{flex:1 0 100%;background:none;color:#815221;border:none;font-size:13px;font-weight:600;text-align:start;min-height:31px;padding:0 4px}
+.form-drawer .form-section-title{scroll-margin-top:10px}
+@media(max-width:360px){.form-drawer .drawer-footer .btn{padding-inline:11px;font-size:13px}}
