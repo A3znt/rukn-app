@@ -43,7 +43,8 @@ test('batch codes select filtered orders and print both Rukn and carrier referen
 
 test('dashboard counts and postponed shortcut open matching order filters', async () => {
   const source = await read('web/src/main.tsx');
-  assert.match(source, /const openOrders = \(status: 'all' \| OrderStatus\)/);
+  assert.match(source, /const openOrders = \(status: 'all' \| OrderStatus, active=false\)/);
+  assert.match(source, /openOrders\('all',true\)/);
   assert.match(source, /setView\('orders'\); setMenuOpen\(false\); setFilter\(status\); setQuery\(''\)/);
   assert.match(source, /label="إجمالي الطلبات"[^\n]*onClick=\{\(\) => openOrders\('all'\)\}/);
   assert.match(source, /label="طلبات في الطريق"[^\n]*onClick=\{\(\) => openOrders\('on_way'\)\}/);

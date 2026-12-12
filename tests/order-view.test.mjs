@@ -7,7 +7,7 @@ const bundle = await build({
   entryPoints: [fileURLToPath(new URL('../web/src/order-view.ts', import.meta.url))],
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
 });
-const { sortOrders, filterOrders, weeklyOrderActivity, dashboardMetrics } = await import(
+const { narrowOrders, blankScope, sortOrders, filterOrders, weeklyOrderActivity, dashboardMetrics } = await import(
   'data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64')
 );
 
@@ -67,4 +67,18 @@ test('dashboard metrics use only included order values', () => {
   assert.equal(metrics.total, 2);
   assert.equal(metrics.revenue, 160);
   assert.equal(metrics.due, 160);
+});
+
+test('pasted numbers, Arabic digits, previous references and independent terms',()=>{
+  const rows=[{...makeOrder('01','2026-12-01',100),previousShipmentReference:'7654321'}];
+  for(const q of ['+٢١٨ ٩١-٢٣٤ ٥٦٧٨','٠٩١ ٢٣٤٥٦٧٨','7654321','الاندلس طرابلس']) assert.equal(filterOrders(rows,'all',q).length,1,q);
+});
+test('open orders, city, agent, channel and Tripoli day intersect',()=>{
+  const now=Date.parse('2026-12-12T22:10:00Z');
+  const row={...makeOrder('01','2026-12-12T22:00:00Z',100),source:'instagram',agentId:'a'};
+  const rows=[row,{...row,createdAt:'2026-12-12T21:59:59Z'},{...row,agentId:''},{...row,city:'بنغازي'},{...row,source:'facebook'},...['returned','cancelled','delivered'].map(status=>({...row,status}))];
+  assert.deepEqual(narrowOrders(rows,{city:'طرابلس',active:true,days:1,agent:'a',source:'instagram'},now),[row]);
+  assert.equal(narrowOrders(rows,{...blankScope,active:true}).length,dashboardMetrics(rows).active);
+  assert.equal(narrowOrders(rows,{...blankScope,agent:'none'}).length,1);
+  assert.equal(sortOrders(rows,'city')[0].city,'بنغازي');
 });

@@ -93,6 +93,17 @@ export async function setAgentEnabled(id, enabled) {
   const current = await readAgent(id);
   if (!current) throw new Error('حساب المندوبة غير موجود.');
   const next = await changeAgent(id, { enabled: Boolean(enabled), sessionVersion: current.sessionVersion + 1 });
+  if (!next.enabled) {
+    const store=ordersStore();
+    const devices=await store.listValues({prefix:'push/'});
+    for (const {key,value} of devices) {
+      if (value?.agentId!==id) continue;
+      const currentDevice=await store.getWithMetadata(key);
+      if (currentDevice?.data?.agentId===id) {
+        await store.setJSON(key,{agentId:'',subscription:null,updatedAt:new Date().toISOString()},{onlyIfMatch:currentDevice.etag});
+      }
+    }
+  }
   return publicAgent(next);
 }
 export async function loginAgent(username, password) {

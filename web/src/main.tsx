@@ -44,7 +44,7 @@ import StickerLink from './StickerLink';
 import CustomerHistoryPanel from './CustomerHistoryPanel';
 import CancellationReasonEditor from './CancellationReasonEditor';
 import { exportOrdersCsv } from './order-export.mjs';
-import { dashboardMetrics, filterOrders, sortOrders, weeklyOrderActivity, type OrderSort } from './order-view';
+import { blankScope, narrowOrders, dashboardMetrics, filterOrders, sortOrders, weeklyOrderActivity, type OrderSort } from './order-view';
 import { ApiError, api, getActingAsAgent, login, loginAgent, logout, money, orderNumber, orderTotal, session, setActingAsAgent, type Actor, type AgentSummary, type Bootstrap, type NotificationRecord, type Order, type OrderInput, type OrderStatus, type Package, type Settings, type ShippingPulse } from './api';
 import { localPhone } from '../../shared/phone.mjs';
 import './rukn-sand.css';
@@ -105,6 +105,7 @@ function App() {
   const [phoneEnabled, setPhoneEnabled] = useState(false);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState('');
+  const [scope,setScope]=useState(blankScope);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<'all' | OrderStatus>('all');
   const [sort, setSort] = useState<OrderSort>('newest');
@@ -164,7 +165,7 @@ function App() {
     setNotificationsOpen(false);
     setPhoneEnabled(false);
     setToast('');
-    setQuery('');
+    setQuery(''); setScope(blankScope);
     setFilter('all');
     setVisibleLimit(30);
     setBatchMode(false);
@@ -249,7 +250,7 @@ function App() {
     }
   }, [authenticated]);
   useEffect(() => { if (selected) setSelected(data.orders.find((o) => o.id === selected.id) || null); }, [data.orders]);
-  useEffect(() => { setVisibleLimit(30); }, [filter, query, sort, view]);
+  useEffect(() => { setVisibleLimit(30); }, [filter, query, sort, view, scope]);
   useEffect(() => {
     if (view === 'orders' && lastSyncedAt && focusSearchAfterNavigation.current) {
       searchInputRef.current?.focus();
@@ -300,9 +301,13 @@ function App() {
   const smsCreditFailures = data.orders.filter((order) => (order.confirmationSms === 'failed' && order.confirmationSmsError === 'InsufficientCredit') || (order.onWaySms === 'failed' && order.onWaySmsError === 'InsufficientCredit')).length;
   const uncertainSmsCount = data.orders.filter((order) => order.confirmationSms === 'unknown' || order.onWaySms === 'unknown').length;
   const weeklyActivity = useMemo(() => weeklyOrderActivity(data.orders), [data.orders]);
-  const visible = useMemo(() => sortOrders(filterOrders(data.orders, filter, query), sort), [data.orders, filter, query, sort]);
+  const cities=useMemo(()=>Array.from(new Set(data.orders.map(o=>o.city).filter(Boolean))).sort((a,b)=>a.localeCompare(b,'ar')), [data.orders]);
+  const scoped=useMemo(()=>narrowOrders(filterOrders(data.orders,'all',query),scope),[data.orders,query,scope,lastSyncedAt]);
+  useEffect(()=>{setScope(blankScope);setQuery('');setSelectedOrderIds(new Set());setBatchMode(false)},[data.actor.id]);
+  const visible = useMemo(() => sortOrders(scoped.filter(o=>filter==='all'||o.status===filter),sort),[scoped,filter,sort]);
+  const hasFilters=Boolean(query.trim() || filter!=='all' || Object.values(scope).some(Boolean));
   const shippingOrders = useMemo(() => sortOrders(filterOrders(data.orders.filter((o) => o.shipmentReference), 'all', query), sort), [data.orders, query, sort]);
-  const batchOrders = useMemo(() => sortOrders(data.orders.filter((order) => selectedOrderIds.has(order.id)), sort), [data.orders, selectedOrderIds, sort]);
+  const batchOrders = useMemo(() => visible.filter(order=>selectedOrderIds.has(order.id)), [visible, selectedOrderIds]);
   const unreadNotifications = data.notifications.filter((item) => !item.readAt).length;
 
   async function enablePhoneNotifications() {
@@ -430,9 +435,9 @@ function App() {
   async function update(id: string, patch: Record<string, unknown>, success: string) {
     try { await action(() => api<Order>('updateOrder', { id, ...patch }), success); } catch { /* toast explains the error */ }
   }
-  const navigate = (next: View) => { setView(next); setMenuOpen(false); setFilter('all'); setQuery(''); setVisibleLimit(30); setBatchMode(false); setSelectedOrderIds(new Set()); };
-  const openOrders = (status: 'all' | OrderStatus) => {
-    setView('orders'); setMenuOpen(false); setFilter(status); setQuery(''); setVisibleLimit(30); setBatchMode(false); setSelectedOrderIds(new Set());
+  const navigate = (next: View) => { setView(next); setMenuOpen(false); setFilter('all'); setQuery(''); setScope(blankScope); setVisibleLimit(30); setBatchMode(false); setSelectedOrderIds(new Set()); };
+  const openOrders = (status: 'all' | OrderStatus, active=false) => {
+    setView('orders'); setMenuOpen(false); setFilter(status); setQuery(''); setScope({...blankScope,active}); setVisibleLimit(30); setBatchMode(false); setSelectedOrderIds(new Set());
     window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   };
   function downloadOrders(orders: Order[]) {
@@ -540,7 +545,7 @@ function App() {
             </div>
             <div className="hero-summary" aria-label="حالة الطلبات الآن">
               <div className="hero-summary-head"><span>حالة العمل الآن</span><PackageCheck size={18} /></div>
-              <button type="button" onClick={() => openOrders('all')}><span>طلبات قيد المتابعة</span><strong>{metrics.active}</strong><ArrowLeft size={18} /></button>
+              <button type="button" onClick={() => openOrders('all',true)}><span>طلبات قيد المتابعة</span><strong>{metrics.active}</strong><ArrowLeft size={18} /></button>
               <button type="button" onClick={() => openOrders('on_way')}><span>في الطريق</span><strong>{metrics.onWay}</strong><ArrowLeft size={18} /></button>
               <small>تتجدد البيانات تلقائيًا كل خمس دقائق</small>
             </div>
@@ -580,11 +585,11 @@ function App() {
             <div className="list-toolbar">
               {data.actor.role === 'admin' && <button className="btn ghost" onClick={async () => { try { setTrash(await api<Order[]>('trash')); } catch { setToast('تعذر فتح المحذوفات'); } }}>المحذوفات</button>}
               {data.actor.role === 'admin' && <button className="btn ghost" onClick={() => setCustomerHistoryOpen(true)}>سجل الزبائن</button>}
-              <div className="search"><Search size={18} /><input ref={searchInputRef} type="search" aria-label="بحث في الطلبات" placeholder="ابحث بالاسم، الهاتف، رقم الشحنة… (Ctrl+K)" value={query} onChange={(e) => setQuery(e.target.value)} /></div>
+              <div className="search"><Search size={18} /><input ref={searchInputRef} type="search" aria-label="بحث في الطلبات" placeholder="اسم، هاتف، مدينة أو كود شحنة… (Ctrl+K)" value={query} onChange={(e) => setQuery(e.target.value)} /></div>
               <div className="list-tools">
                 <label className="sort-control">ترتيب
                   <select aria-label="ترتيب الطلبات" value={sort} onChange={(e) => setSort(e.target.value as OrderSort)}>
-                    <option value="newest">الأحدث</option><option value="oldest">الأقدم</option><option value="highest_total">الأعلى قيمة</option><option value="lowest_total">الأقل قيمة</option>
+                    <option value="newest">الأحدث</option><option value="oldest">الأقدم</option><option value="city">المدينة والمنطقة</option><option value="highest_total">الأعلى قيمة</option><option value="lowest_total">الأقل قيمة</option>
                   </select>
                 </label>
                 <button className="btn ghost" type="button" aria-pressed={batchMode} onClick={() => { setBatchMode(!batchMode); setSelectedOrderIds(new Set()); }}>{batchMode ? 'إنهاء التحديد' : 'تحديد أكواد'}</button>
@@ -592,9 +597,17 @@ function App() {
               </div>
               <span className="count-pill">{visible.length} طلب</span>
             </div>
-            <div className="filters">{([['all', 'الكل'], ['creating', 'جاري الإنشاء'], ['confirmed', 'قيد التجهيز'], ['processing', 'قيد المعالجة'], ['on_way', 'في الطريق'], ['postponed', 'مؤجل'], ['delivery_failed', 'تعذّر التوصيل'], ['delivered', 'تم التسليم'], ['returned', 'مرتجع'], ['cancelled', 'ملغي'], ['attention', 'يحتاج مراجعة']] as const).map(([key, label]) => <button key={key} type="button" className={filter === key ? 'selected' : ''} aria-pressed={filter === key} onClick={() => setFilter(key)}>{label}</button>)}</div>
-            {batchMode && <div className="batch-code-bar"><div><strong>{batchOrders.length} طلبية محددة</strong><small>حدّد من القائمة، أو اختر كل نتائج البحث والتصفية. كل كود يُنسخ في سطر مستقل.</small></div><div className="batch-code-actions"><button type="button" className="btn ghost" disabled={!visible.length} onClick={() => toggleAllBatchOrders(visible)}>{visible.length && visible.every((order) => selectedOrderIds.has(order.id)) ? 'إلغاء تحديد النتائج' : `تحديد النتائج (${visible.length})`}</button><button type="button" className="btn ghost" disabled={!batchOrders.length} onClick={() => void copyBatchCodes('rukn')}>نسخ أكواد ركن</button><button type="button" className="btn ghost" disabled={!batchOrders.some((order) => order.shipmentReference)} onClick={() => void copyBatchCodes('darb')}>نسخ أكواد درب السبيل</button><button type="button" className="btn primary" disabled={!batchOrders.length} onClick={() => window.print()}>طباعة الملصقات</button></div></div>}
-            {visible.length ? <><OrderList orders={visible.slice(0, visibleLimit)} onSelect={setSelected} batchMode={batchMode} selectedIds={selectedOrderIds} onToggle={toggleBatchOrder} />{visible.length > visibleLimit && <div className="load-more"><span>عرض {visibleLimit} من {visible.length} طلب</span><button type="button" className="btn ghost" onClick={() => setVisibleLimit((value) => value + 30)}>عرض المزيد</button></div>}</> : <Empty title={query.trim() || filter !== 'all' ? 'لا توجد طلبات مطابقة' : 'ما فيش طلبات هنا بعد'} description={query.trim() || filter !== 'all' ? 'جرّب تغيير البحث أو حالة الطلب.' : 'أضف أول طلب جديد.'} onClick={query.trim() || filter !== 'all' ? undefined : () => setFormOpen(true)} />}
+            <section className="order-scope" aria-label="تصفية الطلبات">
+              <button type="button" aria-pressed={scope.active} onClick={()=>{setScope({...scope,active:!scope.active});setFilter('all')}}>قيد المتابعة</button>
+              <select aria-label="تاريخ تسجيل الطلب" value={scope.days} onChange={e=>setScope({...scope,days:Number(e.target.value)})}><option value={0}>كل الفترات</option><option value={1}>اليوم</option><option value={7}>آخر 7 أيام</option><option value={30}>آخر 30 يومًا</option></select>
+              <select aria-label="مدينة الطلب" value={scope.city} onChange={e=>setScope({...scope,city:e.target.value})}><option value="">كل المدن</option>{cities.map(city=><option key={city}>{city}</option>)}</select>
+              {data.actor.role==='admin' && <select aria-label="المندوبة المسؤولة" value={scope.agent} onChange={e=>setScope({...scope,agent:e.target.value})}><option value="">كل المندوبات</option><option value="none">بدون مندوبة</option>{data.agents.map(a=><option key={a.id} value={a.id}>{a.name}{a.enabled?'':' · مؤرشف'}</option>)}</select>}
+              <select aria-label="مصدر الطلب" value={scope.source} onChange={e=>setScope({...scope,source:e.target.value})}><option value="">كل المصادر</option><option value="facebook">فيسبوك</option><option value="instagram">إنستغرام</option></select>
+              <button type="button" disabled={!hasFilters} onClick={()=>{setScope(blankScope);setQuery('');setFilter('all');setSelectedOrderIds(new Set())}}>مسح الفلاتر</button>
+            </section>
+            <div className="filters">{([['all', 'الكل'], ['creating', 'جاري الإنشاء'], ['confirmed', 'قيد التجهيز'], ['processing', 'قيد المعالجة'], ['on_way', 'في الطريق'], ['postponed', 'مؤجل'], ['delivery_failed', 'تعذّر التوصيل'], ['delivered', 'تم التسليم'], ['returned', 'مرتجع'], ['cancelled', 'ملغي'], ['attention', 'يحتاج مراجعة']] as const).filter(([key])=>!scope.active || !['delivered','returned','cancelled'].includes(key)).map(([key, label]) => <button key={key} type="button" className={filter === key ? 'selected' : ''} aria-pressed={filter === key} onClick={() => setFilter(key)}>{label} <small>{key==='all'?scoped.length:scoped.filter(o=>o.status===key).length}</small></button>)}</div>
+            {batchMode && <div className="batch-code-bar"><div><strong>{batchOrders.length} طلبية محددة</strong><small>حدّد من القائمة، أو اختر كل نتائج البحث والتصفية. النسخ والطباعة للنتائج المحددة ضمن الفلاتر الحالية فقط.</small></div><div className="batch-code-actions"><button type="button" className="btn ghost" disabled={!visible.length} onClick={() => toggleAllBatchOrders(visible)}>{visible.length && visible.every((order) => selectedOrderIds.has(order.id)) ? 'إلغاء تحديد النتائج' : `تحديد النتائج (${visible.length})`}</button><button type="button" className="btn ghost" disabled={!batchOrders.length} onClick={() => void copyBatchCodes('rukn')}>نسخ أكواد ركن</button><button type="button" className="btn ghost" disabled={!batchOrders.some((order) => order.shipmentReference)} onClick={() => void copyBatchCodes('darb')}>نسخ أكواد درب السبيل</button><button type="button" className="btn primary" disabled={!batchOrders.length} onClick={() => window.print()}>طباعة الملصقات</button></div></div>}
+            {visible.length ? <><OrderList orders={visible.slice(0, visibleLimit)} onSelect={setSelected} batchMode={batchMode} selectedIds={selectedOrderIds} onToggle={toggleBatchOrder} />{visible.length > visibleLimit && <div className="load-more"><span>عرض {visibleLimit} من {visible.length} طلب</span><button type="button" className="btn ghost" onClick={() => setVisibleLimit((value) => value + 30)}>عرض المزيد</button></div>}</> : <Empty title={hasFilters ? 'لا توجد طلبات مطابقة' : 'ما فيش طلبات هنا بعد'} description={hasFilters ? 'جرّب تغيير البحث أو حالة الطلب.' : 'أضف أول طلب جديد.'} onClick={hasFilters ? undefined : () => setFormOpen(true)} />}
           </div>
         </>}
 
@@ -609,7 +622,7 @@ function App() {
               <div className="list-tools">
                 <label className="sort-control">ترتيب
                   <select aria-label="ترتيب الشحنات" value={sort} onChange={(e) => setSort(e.target.value as OrderSort)}>
-                    <option value="newest">الأحدث</option><option value="oldest">الأقدم</option><option value="highest_total">الأعلى قيمة</option><option value="lowest_total">الأقل قيمة</option>
+                    <option value="newest">الأحدث</option><option value="oldest">الأقدم</option><option value="city">المدينة والمنطقة</option><option value="highest_total">الأعلى قيمة</option><option value="lowest_total">الأقل قيمة</option>
                   </select>
                 </label>
                 <button className="btn ghost export-button" disabled={!shippingOrders.length} onClick={() => downloadOrders(shippingOrders)}><Download size={16} /> CSV</button>

@@ -92,6 +92,9 @@ export async function removePushSubscription(agentId, endpoint) {
 async function sendPush(agentId, notification) {
   const vars = binding('VAPID_PRIVATE_KEY');
   if (!vars || !binding('VAPID_PUBLIC_KEY')) return { configured: false, devices: 0, accepted: 0, rejected: 0 };
+  if (agentId !== 'admin' && !(await ordersStore().get('agents/'+agentId))?.enabled) {
+    return {configured:true,devices:0,accepted:0,rejected:0};
+  }
   const vapid = { subject: binding('VAPID_SUBJECT'), publicKey: binding('VAPID_PUBLIC_KEY'), privateKey: vars };
   const devices = (await ordersStore().listValues({ prefix: 'push/' })).map(({ value }) => value)
     .filter((item) => item?.agentId === agentId && item.subscription);

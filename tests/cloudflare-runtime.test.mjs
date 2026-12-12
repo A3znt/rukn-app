@@ -1145,6 +1145,7 @@ test('a new carrier notification sends an encrypted web push to the subscribed a
   try {
     await withContext({ DB: fakeD1(), VAPID_PUBLIC_KEY: vapidPublicKey, VAPID_PRIVATE_KEY: jwk.d,
       VAPID_SUBJECT: 'https://example.com' }, async () => {
+      await ordersStore().setJSON('agents/'+agentId,{id:agentId,enabled:true,sessionVersion:1});
       await savePushSubscription(agentId, subscription);
       await createCarrierNotification({ id: '11111111-1111-4111-8111-111111111111', orderNumber: '123456789012',
         customer: 'زبون', agentId, createdById: agentId }, { kind: 'postponed', reason: 'طلب تأجيل', eventId: '' });
@@ -1153,7 +1154,14 @@ test('a new carrier notification sends an encrypted web push to the subscribed a
       assert.match(String(sent.options.headers.authorization), /^vapid /);
       assert.equal(sent.options.headers.urgency, 'high');
       assert.ok(sent.options.body.byteLength > 0);
-      assert.equal((await listNotifications(agentId)).length, 1);
+      const {setAgentEnabled}=await import('../cloudflare/team.mjs');
+      await setAgentEnabled(agentId,false);
+      assert.equal((await ordersStore().listValues({prefix:'push/'}))[0].value.subscription,null);
+      sent=null;
+      await savePushSubscription(agentId,subscription);
+      await createCarrierNotification({id:crypto.randomUUID(),customer:'زبون',agentId},{kind:'cancelled',reason:'اختبار'});
+      assert.equal(sent,null);
+      assert.equal((await listNotifications(agentId)).length, 2);
     });
   } finally { globalThis.fetch = previousFetch; }
 });
