@@ -22,3 +22,26 @@ export function stockStatus(stock) {
   if (!stock.ready) return 'empty';
   return stock.ready <= stock.threshold ? 'low' : 'ready';
 }
+
+// Planning only. Count each live order once, even when several lines share a variant.
+export function demandPlan(orders, stock) {
+  const groups=new Map();
+  for (const order of orders) {
+    if(order.deletedAt || order.carrierDeletedAt || !['confirmed','processing'].includes(order.status)) continue;
+    for(const line of order.items?.length ? order.items : [order]) {
+      if(!Number.isInteger(line.quantity)||line.quantity<1)continue;
+      const linked=Boolean(line.warehouseProductId && line.warehouseVariantId);
+      const key=linked?stockKey(line.warehouseProductId,line.warehouseVariantId):JSON.stringify(['unlinked',line.product,line.sku]);
+      const group=groups.get(key)||{key,name:line.product,requested:0,orders:[],linked};
+      group.requested+=line.quantity;
+      if(!group.orders.includes(order.id)) group.orders.push(order.id);
+      groups.set(key,group);
+    }
+  }
+  const index=new Map(stock.map(row=>[stockKey(row.productId,row.variantId),row]));
+  return [...groups.values()].map(group=>{
+    const row=index.get(group.key);
+    const shortage=row?Math.max(0,group.requested-row.ready):null;
+    return {...group,row,shortage,make:row?Math.max(0,shortage-row.making):null};
+  }).sort((a,b)=>(b.shortage??0)-(a.shortage??0)||b.requested-a.requested);
+}

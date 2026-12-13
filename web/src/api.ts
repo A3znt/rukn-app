@@ -1,7 +1,9 @@
 export type OrderStatus = 'creating' | 'confirmed' | 'processing' | 'on_way' | 'postponed' | 'delivery_failed' | 'delivered' | 'returned' | 'cancelled' | 'attention';
 export type SmsStatus = 'pending' | 'needs_key' | 'sending' | 'sent' | 'delivered' | 'failed' | 'unknown';
 export interface OrderItem { product: string; quantity: number; unitPrice: number; warehouseProductId: string; warehouseVariantId: string; sku?: string; widthCM?: number; heightCM?: number; lengthCM?: number }
+export type FollowUp = { id:string;note:string;at:string;by:string;createdAt:string };
 export interface Order {
+  followUp?:FollowUp;followUpHistory?:FollowUp[];
   id: string; deletedAt?: string; carrierDeletedAt?: string; shipmentId?: string; previousShipmentReference?: string; orderNumber?: string; createdById?: string; createdByName?: string; createdByAdminOnBehalf?: boolean;
   replacementOfId?: string; replacementOfNumber?: string;
   createdAt: string; updatedAt: string; source: 'facebook' | 'instagram';
@@ -23,7 +25,7 @@ export interface CommissionSummary { assigned: number; delivered: number; earned
 export interface WalletEntry { orderId: string; orderNumber?: string; customer: string; product: string; status: OrderStatus; createdAt: string; deletedAt: string; retainedCommission?: boolean; commissionAmount: number; commissionEarnedAt: string; commissionPaidAt: string }
 export interface AgentSummary extends CommissionSummary { devices?:number; id: string; name: string; username: string; enabled: boolean; createdAt: string }
 export interface Settings { serviceId: string; autoMessages: boolean }
-export interface NotificationRecord { id: string; agentId: string; orderId: string; kind: 'postponed' | 'delivery_failed' | 'cancelled' | 'returned' | 'returning' | 'manual' | 'new_order' | 'daily_digest' | 'order_attention' | 'sms_alert' | 'order_activity' | 'carrier_status' | 'payout_request' | 'payout_paid' | 'payout_cancelled'; title: string; body: string; reason: string; phone?: string; shipmentReference?: string; createdAt: string; readAt: string }
+export interface NotificationRecord { id: string; agentId: string; orderId: string; kind: 'follow_up' | 'stock_alert' | 'postponed' | 'delivery_failed' | 'cancelled' | 'returned' | 'returning' | 'manual' | 'new_order' | 'daily_digest' | 'order_attention' | 'sms_alert' | 'order_activity' | 'carrier_status' | 'payout_request' | 'payout_paid' | 'payout_cancelled'; title: string; body: string; reason: string; phone?: string; shipmentReference?: string; createdAt: string; readAt: string }
 export interface PayoutProfile { method: 'bank' | 'transfer' | 'cash'; accountHolder: string; bankName: string; accountNumber: string; phone: string; notes: string; updatedAt?: string }
 export interface PayoutRequest { id: string; agentId: string; agentName: string; orderIds: string[]; amount: number; paidAmount?: number; paidOrders?: number; profile: PayoutProfile; status: 'pending' | 'processing' | 'completed' | 'cancelled'; createdAt: string; completedAt: string; transferReference: string }
 export interface FinanceSummary { activeOrders: number; deliveredOrders: number; pendingOrders: number; resentShipments: number; activeGross: number; deliveredGross: number; pendingGross: number; collected: number; outstanding: number; deliveredOutstanding: number; pendingOutstanding: number; deliveryCharged: number; smsCost: number; returnedCollected: number }

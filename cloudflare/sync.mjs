@@ -1,3 +1,6 @@
+import {remind} from './followup.mjs';
+import { demandPlan } from '../shared/inventory.mjs';
+import { listStock } from './inventory.mjs';
 import { saveSyncReport, syncReport } from './carrier-sync-state.mjs';
 import { darb, env, listOrders, resalaReady, sendStageSms, settings, syncOrder, syncSmsDelivery, updateOrder } from './core.mjs';
 import { maybeSendMorningDigest } from './daily-review.mjs';
@@ -96,6 +99,9 @@ export default async function handler() {
           throw error;
         }
       }
+      if(order.followUp?.at) {
+        try { await remind(order); } catch {console.error('Follow up reminder failed');}
+      }
       if (config.autoMessages && resalaReady() && order.confirmationSms === 'needs_key' && order.shipmentReference) {
         await sendStageSms(order.id, 'confirmation');
       }
@@ -109,6 +115,21 @@ export default async function handler() {
   }
   for (let index = 0; index < orders.length; index += 6) {
     await Promise.all(orders.slice(index, index + 6).map(syncOne));
+  }
+  if (!stats.failed && !stats.skipped && !stats.rateLimited && orders.length) {
+    try {
+      const stock=await listStock();
+      if(stock.length){
+        const missing=demandPlan(await listOrders(),stock).filter(row=>row.shortage>0);
+        if(missing.length){
+          const date=new Date(Date.now()+7200000).toISOString().slice(0,10);
+          await createAdminNotification('stock-shortage:'+date,{
+            kind:'stock_alert',title:'نقص في الجاهز · '+missing.length+' صنف',
+            body:missing.slice(0,3).map(row=>row.name+' · ينقص '+row.shortage).join('، ')+' — راجع كميات التجهيز.'
+          });
+        }
+      }
+    }catch { console.error('Inventory review failed'); }
   }
   try { await saveSyncReport({ ...stats, finishedAt:new Date().toISOString() }); }
   catch { console.error('Could not save carrier sync report'); }

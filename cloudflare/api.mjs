@@ -1,6 +1,7 @@
+import {followUpPatch} from './followup.mjs';
 import { ordersStore } from './runtime.mjs';
 import { canSettleOrderCommission, carrierArchivedOrder } from './order-accounting.mjs';
-import { carrierRevision, syncReport } from './carrier-sync-state.mjs';
+import { carrierRevision, syncReport, signalCarrierChange } from './carrier-sync-state.mjs';
 import { carrierHistory } from './carrier-history.mjs';
 import { listStock, saveStock } from './inventory.mjs';
 import { canCorrectShipment } from '../shared/shipment-recovery.mjs';
@@ -178,7 +179,7 @@ export default async function handler(request) {
       case 'warehouseProducts':
         return json({ ok: true, data: await listWarehouseProducts() });
       case 'listStock':
-        return json({ ok: true, data: await listStock() });
+        return json({ ok: true, data: (await listStock()).map(row=>isAdmin?row:{...row,history:undefined}) });
       case 'saveStock':
         requireAdmin();
         return json({ ok: true, data: await saveStock(input.stock) });
@@ -210,6 +211,12 @@ export default async function handler(request) {
         requireAdmin();
         await requireOwnOrder(input.id);
         return json({ ok: true, data: await reviewShipment(input.id) });
+      }
+      case 'saveFollowUp': {
+        const entry=await requireOwnOrder(input.id);
+        const saved=await updateOrder(input.id,followUpPatch(entry.data,input,actorLabel),entry.etag);
+        await signalCarrierChange(saved);
+        return json({ok:true,data:saved});
       }
       case 'updateOrder': {
         requireAdmin();

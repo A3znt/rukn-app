@@ -1,0 +1,26 @@
+.rk-demand,.call-log,.inbox-options{background:linear-gradient(125deg,#fffdfa,#faf2e6);border:1px solid #e5d7c4;border-radius:18px;color:#493121;padding:16px;margin:0 0 14px;min-width:0;overflow-wrap:anywhere}
+.rk-demand header,.rk-demand summary,.demand-totals{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.rk-demand h2,.call-log h3{margin:0;font-size:18px}
+.rk-demand p,.call-log p,.call-log small{font-size:13px;line-height:1.75;color:#71543d;margin:8px 0;display:block}
+.rk-demand header span,.rk-demand summary b{font-size:12px;color:#885224;white-space:nowrap}
+.demand-totals{margin-block:12px;align-items:stretch}
+.demand-totals div{flex:1;background:#f0e5d5;padding:10px 5px;text-align:center;font-size:12px;border-radius:12px}
+.demand-totals div:first-child{background:#50392a;color:#fff7e3}
+.demand-totals b{font-size:23px;display:block}
+.rk-demand details,.call-log details{border-top:1px solid #e9dece}
+.rk-demand summary,.call-log summary,.stock-log summary,.inbox-options summary{padding:12px 0;font-size:14px;cursor:pointer;font-weight:600}
+.rk-demand button,.inbox-search button{cursor:pointer;padding:9px 12px;min-height:40px;margin:3px;border:1px solid #e6d5bd;border-radius:12px;background:#fffdf8;color:#644632;font:inherit;font-size:13px}
+.rk-demand button[aria-pressed=true],.inbox-search button[aria-pressed=true]{color:#fff;background:#58402c}
+.call-log label{display:block;font-weight:600;font-size:13px}
+.call-log input,.call-log textarea,.inbox-search input{display:block;width:100%;min-width:0;max-width:100%;border:1px solid #dcc8af;border-radius:12px;padding:11px;background:#fff;color:#402d1d;font:inherit;margin:6px 0 10px}
+.call-log .btn{width:100%}
+.detail-drawer .call-log{flex-shrink:0;min-height:max-content}
+.notification-drawer .drawer-body{display:block}
+.inbox-options{padding:0 12px;margin-bottom:8px}
+.inbox-search{margin-bottom:12px;min-width:0}
+.inbox-search>div{display:flex;overflow-x:auto;padding-bottom:5px;scrollbar-width:thin}
+.inbox-search button{white-space:nowrap;flex:none}
+.notification-drawer .notification-content{min-width:0;overflow-wrap:anywhere}
+@media(prefers-reduced-motion:no-preference){.rk-demand details[open]>p,.notification-list .notification-item,.call-log details[open]>label{animation:rk-rise .22s ease-out both}}
+
+.rk-demand button.stock-direct{background:#64442c;color:#fff;border-color:#64442c}

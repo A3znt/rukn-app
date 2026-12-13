@@ -27,16 +27,18 @@ self.addEventListener('push', (event) => {
   const body = typeof message.body === 'string' ? message.body : 'لديك تحديث جديد على طلبية.';
   event.waitUntil(self.registration.showNotification(title, {
     body, icon: '/icon-192.png', badge: '/icon-192.png', tag: String(message.tag || 'rukn-update'),
-    data: { url: '/?notifications=1' }, dir: 'rtl', lang: 'ar', renotify: true, vibrate: [180, 80, 180],
+    data: { noticeId: /^[a-f0-9]{64}$/.test(message.tag) ? message.tag : '' }, dir: 'rtl', lang: 'ar', renotify: true, vibrate: [180, 80, 180],
   }));
 });
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   event.waitUntil((async () => {
-    const url = new URL(event.notification.data?.url || '/?notifications=1', self.location.origin).href;
+    const id=event.notification.data?.noticeId;
+    const url=new URL('/?notifications=1',self.location.origin);
+    if(/^[a-f0-9]{64}$/.test(id))url.hash=id;
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const existing = windows.find((client) => new URL(client.url).origin === self.location.origin);
-    if (existing) { await existing.focus(); await existing.navigate(url); }
-    else await self.clients.openWindow(url);
+    if (existing) { await existing.focus(); await existing.navigate(url.href); }
+    else await self.clients.openWindow(url.href);
   })());
 });

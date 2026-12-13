@@ -1563,3 +1563,31 @@ test('73 shipments sync twice by exact ID in two pages per run without duplicati
     });
   } finally {globalThis.fetch=before;}
 });
+
+test('follow-up reminder reaches only creator and admin once across polling cycles',async()=>{
+  const {remind}=await import('../cloudflare/followup.mjs');
+  await withContext({DB:fakeD1()},async()=>{
+    const createdById=crypto.randomUUID(),agentId=crypto.randomUUID();
+    const o={id:crypto.randomUUID(),createdById,agentId,status:'postponed',followUp:{at:'2026-12-13T09:00',id:crypto.randomUUID()}};
+    const now=Date.parse('2026-12-13T07:00:00Z');
+    await remind(o,now-100);await remind({...o,status:'delivered'},now);
+    assert.equal((await listNotifications('admin')).length,0);
+    await remind(o,now);await remind(o,now+300000);
+    assert.equal((await listNotifications('admin')).length,1);
+    assert.equal((await listNotifications(createdById)).length,1);
+    assert.equal((await listNotifications(agentId)).length,0);
+  });
+});
+test('daily stock alert counts known shortages and does not repeat on the next sync',async()=>{
+  const {default:scheduled}=await import('../cloudflare/sync.mjs');
+  await withContext({DB:fakeD1(),APP_TOKEN:'fixture'},async()=>{
+    const id=crypto.randomUUID();
+    await ordersStore().setJSON('orders/'+id,{id,status:'confirmed',product:'test',quantity:3,warehouseProductId:'p',warehouseVariantId:'v',createdAt:new Date().toISOString()});
+    const alerts=async()=>(await listNotifications('admin')).filter(n=>n.kind==='stock_alert');
+    await scheduled();assert.equal((await alerts()).length,0);
+    await ordersStore().setJSON('inventory:v1:p:v',{productId:'p',variantId:'v',ready:1,making:2});
+    await scheduled();await scheduled();
+    assert.equal((await alerts()).length,1);
+    assert.match((await alerts())[0].body,/ينقص 2/);
+  });
+});

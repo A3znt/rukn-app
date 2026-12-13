@@ -153,6 +153,9 @@ export async function updateOrder(id, change, expectedEtag) {
     if (change.status === 'creating' && (entry.data.status !== 'attention' || entry.data.deletedAt)) throw new Error('الطلب غير متاح للإرسال.');
     const now = new Date().toISOString();
     const next = { ...entry.data, ...change, updatedAt: now };
+    if(next.followUp?.at && (change.deletedAt || change.status && change.status!==entry.data.status || change.postponementSmsEventId && change.postponementSmsEventId!==entry.data.postponementSmsEventId)){
+      next.followUp={...next.followUp,at:''};
+    }
     // Carrier-side deletion is not a new delivery or cancellation event.
     const archivesCarrierRecord = change.deletedAt && change.carrierDeletedAt && change.status === undefined;
     if (!archivesCarrierRecord && next.status === 'delivered' && next.agentId && !next.commissionEarnedAt) {

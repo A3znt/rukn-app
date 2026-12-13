@@ -19,6 +19,10 @@ export async function saveStock(input, store = ordersStore()) {
   const current = await store.getWithMetadata(key);
   if ((current?.data.version || '') !== version) throw new Error('الكميات تغيّرت من شاشة ثانية. حدّث المخزون قبل الحفظ.');
   const next = { productId, variantId, ready, making, threshold, updatedAt: new Date().toISOString(), version: crypto.randomUUID() };
+  if(current){
+    const old=current.data;
+    next.history=[{ready:old.ready,making:old.making,threshold:old.threshold,updatedAt:old.updatedAt},...(old.history||[])].slice(0,10);
+  }
   const write = await store.setJSON(key, next, current ? { onlyIfMatch: current.etag } : { onlyIfNew: true });
   if (!write.modified) throw new Error('الكميات تغيّرت من شاشة ثانية. حدّث المخزون قبل الحفظ.');
   return next;
