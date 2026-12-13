@@ -1296,6 +1296,8 @@ test('carrier timeline filters its payload, deduplicates and verifies ownership 
       await ordersStore().setJSON('orders/'+other,{id:other,shipmentReference:'TEST123',agentId:'other'});
       const req=(id)=>ordersApi(new Request('https://rukn.example/api/orders',{method:'POST',headers:{Cookie:cookie,'Content-Type':'application/json'},body:JSON.stringify({action:'carrierHistory',id})}));
       assert.equal((await (await req(other)).json()).ok,false);
+      const denied=await ordersApi(new Request('https://rukn.example/api/orders',{method:'POST',headers:{Cookie:cookie,'Content-Type':'application/json'},body:JSON.stringify({action:'trackParcel',id:other})}));
+      assert.equal((await denied.json()).ok,false);
       assert.equal(calls,0);
       const content=await (await req(owned)).json();
       assert.deepEqual(content.data,{source:'timeline',rows:[{label:'تم التسليم',at:'2026-12-03T13:00:00.000Z'},{label:'راجعة',at:'2026-12-02T13:00:00.000Z'},{label:'راجعة في الطريق',at:''}]});

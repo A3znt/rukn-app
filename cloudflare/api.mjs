@@ -1,3 +1,4 @@
+import { trackParcel } from './parcel-trace.mjs';
 import {followUpPatch} from './followup.mjs';
 import { ordersStore } from './runtime.mjs';
 import { canSettleOrderCommission, carrierArchivedOrder } from './order-accounting.mjs';
@@ -87,6 +88,10 @@ export default async function handler(request) {
       case 'shippingPulse':
         return json({ ok: true, data: { shippingRevision: await carrierRevision(isAdmin?'admin':actor.id), shippingReport: isAdmin ? await syncReport() : null,
           notifications: await listNotifications(actor.id) } });
+      case 'trackParcel': {
+        const { data } = await requireOwnOrder(input.id);
+        return json({ok:true,data:await trackParcel(data)});
+      }
       case 'carrierHistory': {
         const { data } = await requireOwnOrder(input.id);
         return json({ ok: true, data: await carrierHistory(data) });
