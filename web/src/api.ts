@@ -20,7 +20,7 @@ export interface Order {
   confirmationSmsError?: string; onWaySmsError?: string; postponementSmsError?: string; postponementSmsReason?: string;
   agentId?: string; agentName?: string; commissionAmount?: number; commissionEarnedAt?: string; commissionPaidAt?: string;
 }
-export interface Actor { role: 'admin' | 'agent'; id: string; name: string; username?: string; impersonatedByAdmin?: boolean }
+export interface Actor { manager?:boolean; role: 'admin' | 'agent'; id: string; name: string; username?: string; impersonatedByAdmin?: boolean }
 export interface CommissionSummary { assigned: number; delivered: number; earned: number; paid: number; due: number; paidThenReturned?: number }
 export interface WalletEntry { orderId: string; orderNumber?: string; customer: string; product: string; status: OrderStatus; createdAt: string; deletedAt: string; retainedCommission?: boolean; commissionAmount: number; commissionEarnedAt: string; commissionPaidAt: string }
 export interface AgentSummary extends CommissionSummary { devices?:number; id: string; name: string; username: string; enabled: boolean; createdAt: string }
@@ -34,7 +34,7 @@ export interface WarehouseVariant { id: string; sku: string; attributes: { key: 
 export interface WarehouseProduct { id: string; name: string; salePrice: number; currency: string; isPublished: boolean; isReviewed: boolean; isBlocked: boolean; variants: WarehouseVariant[] }
 export interface ShippingReport { invoices?:Record<string,number>; failedIds?:string[]; startedAt:string; finishedAt:string; attempted:number; succeeded:number; failed:number; skipped:number; rateLimited:boolean; retryAfter?:string }
 export interface ShippingPulse { shippingRevision:string; shippingReport:ShippingReport | null; notifications:NotificationRecord[] }
-export interface Bootstrap { shippingRevision?:string; shippingReport?:ShippingReport | null; actor: Actor; orders: Order[]; settings: Settings; resalaConfigured: boolean; notifications: NotificationRecord[]; vapidPublicKey: string; agents: AgentSummary[]; commission: CommissionSummary; walletEntries: WalletEntry[]; payoutProfile: PayoutProfile | null; payoutRequests: PayoutRequest[]; finance: FinanceSummary | null; dailyReviewDate: string; dailyReviewedIds: string[] }
+export interface Bootstrap { managers?:Pick<AgentSummary,'id'|'name'|'enabled'|'username'>[]; shippingRevision?:string; shippingReport?:ShippingReport | null; actor: Actor; orders: Order[]; settings: Settings; resalaConfigured: boolean; notifications: NotificationRecord[]; vapidPublicKey: string; agents: AgentSummary[]; commission: CommissionSummary; walletEntries: WalletEntry[]; payoutProfile: PayoutProfile | null; payoutRequests: PayoutRequest[]; finance: FinanceSummary | null; dailyReviewDate: string; dailyReviewedIds: string[] }
 export type OrderInput = Pick<Order, 'id' | 'source' | 'customer' | 'phone' | 'city' | 'area' | 'address' | 'product' | 'quantity' | 'unitPrice' | 'deliveryFee' | 'paid' | 'paymentMethod' | 'notes'> & { items?: OrderItem[]; additionalPhones?: string[]; weightKg?: number; serviceId?: string; warehouseProductId: string; warehouseVariantId: string; agentId?: string; replacementOfId?: string; technicalReplacementConfirmed?: boolean };
 
 export class ApiError extends Error {

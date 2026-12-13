@@ -24,7 +24,7 @@ export async function readAgent(id) {
   if (!/^[a-f0-9-]{36}$/.test(id || '')) return null;
   return ordersStore().get(agentKey(id), { type: 'json' });
 }
-export async function createAgent(input) {
+export async function createAgent(input, manager=false) {
   const name = String(input?.name || '').trim().slice(0, 80);
   const username = String(input?.username || '').trim().toLowerCase();
   if (name.length < 2 || !/^[a-z0-9._-]{3,32}$/.test(username)) throw new Error('اكتب اسم المندوبة واسم دخول إنجليزي من 3 أحرف على الأقل.');
@@ -36,7 +36,7 @@ export async function createAgent(input) {
   const password = input?.password;
   validatePassword(password);
   const salt = randomBytes(16).toString('hex');
-  const agent = { id: randomUUID(), name, username, salt, passwordHash: passwordHash(password, salt),
+  const agent = { id: randomUUID(), name, username, manager, salt, passwordHash: passwordHash(password, salt),
     enabled: true, sessionVersion: 1, createdAt: new Date().toISOString() };
   const result = await ordersStore().setJSON(agentKey(agent.id), agent, { onlyIfNew: true });
   if (!result.modified) throw new Error('تعذر إنشاء الحساب. حاول مرة ثانية.');
@@ -128,7 +128,7 @@ export async function getActor(request) {
     const actingId = request.headers.get('X-Rukn-Act-As-Agent');
     if (actingId) {
       const agent = await readAgent(actingId);
-      if (!agent?.enabled) return null;
+      if (!agent?.enabled || agent.manager) return null;
       return { role: 'agent', id: agent.id, name: agent.name, username: agent.username, impersonatedByAdmin: true };
     }
     return { role: 'admin', id: 'admin', name: 'المدير' };
@@ -141,6 +141,15 @@ export async function getActor(request) {
   if (Number(expires) <= Date.now() / 1000 || !equal(mac, sign(`${id}.${version}.${expires}`))) return null;
   const agent = await readAgent(id);
   if (!agent?.enabled || agent.sessionVersion !== Number(version)) return null;
+  if(agent.manager){
+    const actingId=request.headers.get('X-Rukn-Act-As-Agent');
+    if(actingId){
+      const target=await readAgent(actingId);
+      if(!target?.enabled||target.manager)return null;
+      return {role:'agent',id:target.id,name:target.name,username:target.username,impersonatedByAdmin:true,operator:agent.name};
+    }
+    return {role:'admin',manager:true,id:agent.id,name:agent.name,username:agent.username};
+  }
   return { role: 'agent', id: agent.id, name: agent.name, username: agent.username };
 }
 

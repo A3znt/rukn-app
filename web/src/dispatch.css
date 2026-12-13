@@ -1,0 +1,50 @@
+.dispatch-card,.carrier-strip,.print-tools{border-radius:18px;background:linear-gradient(125deg,#fffdfa,#f7eddc);border:1px solid #e6d7bd;padding:15px;color:#493421;margin-bottom:14px}
+.dispatch-card summary,.carrier-strip,.print-tools>div:first-child,.label-preview>div:last-child{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.dispatch-card summary{cursor:pointer;font-weight:700}
+.dispatch-card summary b{font-size:12px;color:#7e521f;margin-inline-start:auto}
+.dispatch-card small,.print-tools small{display:block;font-size:12px;font-weight:500;line-height:1.8}
+.dispatch-card p{margin:12px 0;font-size:14px}
+.dispatch-card input,.print-tools select{display:block;min-width:0;width:100%;font:inherit;padding:11px;border:1px solid #dbc6a8;border-radius:12px;background:#fff;margin-block:7px;color:#392619}
+.dispatch-card button{margin:4px}
+.carrier-strip{font-weight:600;font-size:14px;flex:none}
+.carrier-strip bdi{color:#8d6331}
+.app-shell .batch-code-bar{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.app-shell .batch-code-bar .print-tools{margin:0;max-width:100%;min-width:0}
+.print-tools>.btn{width:100%;margin-top:10px}
+.print-tools select{font-size:14px}
+.label-preview{max-width:380px;margin:10px auto;padding:12px;background:white;border-radius:12px;border:1px solid #e3d4bd}
+.label-preview button{font:inherit;font-size:13px;border-radius:10px;background:#f7f0e6;border:none;padding:9px;color:#493120}
+.label-face{width:100%;color:#171411;direction:rtl;text-align:right;overflow-wrap:anywhere;line-height:1.35}
+.label-face>header,.label-face>div{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.label-face>header{font-size:20px;font-weight:700;border-bottom:2px solid;padding-block:4px}
+.label-face>div{flex-direction:row-reverse}
+.label-face p{margin:3px 0;font-size:13px}
+.label-face footer{font-size:13px;padding:4px 0;border-top:1px dashed}
+.label-face>small{font-size:11px;color:#333}
+.label-face svg{width:27%;flex:none}
+.app-shell .order-row.batch-selected{background:#fff4dd;box-shadow:inset -4px 0 #9e6b30}
+.app-shell .order-row .row-tracking{font-variant-numeric:tabular-nums}
+.app-shell .order-row .status{max-width:100%;white-space:normal}
+@media(prefers-reduced-motion:no-preference){.label-preview,.dispatch-card[open] form{animation:rk-rise .25s ease-out}}
+@page ruknA4{size:A4;margin:8mm}
+@page ruknThermal{size:100mm 150mm;margin:0}
+@media print{
+ .batch-print-sheet[data-paper=a4]{page:ruknA4}
+ .batch-print-sheet[data-paper=thermal]{page:ruknThermal}
+ .app-shell>.batch-print-sheet{width:100%;padding:0;margin:0}
+ .batch-print-sheet .batch-print-grid{grid-template-columns:repeat(2,1fr);gap:3mm;display:grid}
+ .batch-print-sheet .batch-print-label{height:89mm;display:block;min-width:0;border:1px solid black;padding:4mm;color:#000;break-inside:avoid;overflow:hidden}
+ .batch-print-sheet .label-face>header{margin:0;padding:0 0 1mm;font-size:16pt;border-bottom:2px solid black}
+ .batch-print-sheet .label-face>header strong{font-size:16pt}
+ .batch-print-sheet .label-face>div{min-height:30mm}
+ .batch-print-sheet .label-face svg{width:29mm}
+ .batch-print-sheet .label-face p,.batch-print-sheet .label-face footer{font-size:10pt}
+ .batch-print-sheet .label-face footer{max-height:27mm;overflow:hidden}
+ .batch-print-sheet .label-face>small{font-size:8pt}
+ .batch-print-sheet[data-paper=thermal] .batch-print-grid{display:block}
+ .batch-print-sheet[data-paper=thermal] .batch-print-label{width:99mm;height:149mm;border:none;padding:7mm;break-after:page}
+ .batch-print-sheet[data-paper=thermal] .batch-print-label:last-child{break-after:auto}
+ .batch-print-sheet[data-paper=thermal] .label-face>div{min-height:50mm}
+ .batch-print-sheet[data-paper=thermal] .label-face svg{width:34mm}
+ .batch-print-sheet[data-paper=thermal] .label-face footer{max-height:62mm;font-size:12pt}
+}

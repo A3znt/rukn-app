@@ -170,7 +170,12 @@ export async function createRecipientNotification(recipient, key, { kind, orderI
 }
 
 export async function createAdminNotification(key, details) {
-  return createRecipientNotification('admin', key, details);
+  const saved=await createRecipientNotification('admin',key,details);
+  if(['new_order','order_attention','payout_request','daily_digest','stock_alert','sms_alert'].includes(details.kind)){
+    const accounts=await ordersStore().listValues({prefix:'agents/'});
+    await Promise.all(accounts.filter(a=>a.value?.manager&&a.value.enabled).map(a=>createRecipientNotification(a.value.id,key,details)));
+  }
+  return saved;
 }
 
 export async function createCarrierNotification(order, event) {

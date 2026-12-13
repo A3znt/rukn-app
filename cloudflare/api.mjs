@@ -34,7 +34,7 @@ export default async function handler(request) {
   if (request.method !== 'POST' || !sameOrigin(request)) return json({ ok: false, error: 'طلب غير مسموح.' }, 403);
   const input = await request.json().catch(() => ({}));
   const isAdmin = actor.role === 'admin';
-  const actorLabel = actor.impersonatedByAdmin ? `المدير نيابة عن ${actor.name}` : actor.name;
+  const actorLabel = actor.impersonatedByAdmin ? `${actor.operator||'المدير'} نيابة عن ${actor.name}` : actor.name;
   const requireAdmin = () => { if (!isAdmin) throw new Error('هذا الإجراء متاح للمدير فقط.'); };
   const requireOwnOrder = async (id) => {
     const entry = await readOrder(id);
@@ -43,13 +43,23 @@ export default async function handler(request) {
     return entry;
   };
   try {
+    if(['resetAgentPassword','updateAgentProfile','setAgentEnabled'].includes(input.action)){
+      requireAdmin();
+      const target=await readAgent(input.id);
+      if(target?.manager && actor.id!=='admin')throw Error('إدارة حساب المسؤول متاحة للمالك فقط.');
+    }
     switch (input.action) {
+      case 'createManager': {
+        if(!isAdmin||actor.id!=='admin')throw Error('إضافة مسؤول متاحة للمالك فقط.');
+        return json({ok:true,data:await createAgent(input.agent||{},true)});
+      }
       case 'bootstrap': {
-        const shippingRevision = await carrierRevision(actor.id);
+        const shippingRevision = await carrierRevision(isAdmin?'admin':actor.id);
         const allOrders = await listOrders();
         const orders = isAdmin ? allOrders : allOrders.filter((order) => order.agentId === actor.id || order.createdById === actor.id);
         const assignedOrders = isAdmin ? allOrders : allOrders.filter((order) => order.agentId === actor.id);
-        const agents = isAdmin ? await listAgents() : [];
+        const team = isAdmin ? await listAgents() : [];
+        const agents = team.filter(a=>!a.manager);
         const devices = isAdmin ? (await ordersStore().listValues({ prefix: 'push/' })).filter(d => d.value?.subscription) : [];
         const walletEntries = isAdmin ? [] : assignedOrders.filter((order) => !order.deletedAt || order.commissionEarnedAt || order.commissionPaidAt).map((order) => ({
           orderId: order.id, orderNumber: order.orderNumber, customer: order.customer,
@@ -60,6 +70,7 @@ export default async function handler(request) {
         }));
         return json({ ok: true, data: { actor, shippingRevision, shippingReport: isAdmin ? await syncReport() : null, orders: orders.filter(o => !o.deletedAt), settings: await settings(), resalaConfigured: resalaReady(),
           notifications: await listNotifications(actor.id), vapidPublicKey: env('VAPID_PUBLIC_KEY'),
+          managers: actor.id==='admin'?team.filter(a=>a.manager).map(publicAgent):[],
           agents: agents.map((agent) => ({ ...publicAgent(agent), devices: devices.filter(d => d.value.agentId === agent.id).length, ...commissionSummary(allOrders.filter((order) => order.agentId === agent.id)) })),
           commission: commissionSummary(assignedOrders), walletEntries,
           payoutProfile: isAdmin ? null : await getPayoutProfile(actor.id),
@@ -74,7 +85,7 @@ export default async function handler(request) {
       case 'notifications':
         return json({ ok: true, data: await listNotifications(actor.id) });
       case 'shippingPulse':
-        return json({ ok: true, data: { shippingRevision: await carrierRevision(actor.id), shippingReport: isAdmin ? await syncReport() : null,
+        return json({ ok: true, data: { shippingRevision: await carrierRevision(isAdmin?'admin':actor.id), shippingReport: isAdmin ? await syncReport() : null,
           notifications: await listNotifications(actor.id) } });
       case 'carrierHistory': {
         const { data } = await requireOwnOrder(input.id);
@@ -91,8 +102,8 @@ export default async function handler(request) {
         const recipient = String(input.recipient || '');
         const agents = await listAgents();
         const recipients = recipient === 'team' ? ['admin', ...agents.filter((agent) => agent.enabled).map((agent) => agent.id)]
-          : recipient === 'all' ? agents.filter((agent) => agent.enabled).map((agent) => agent.id)
-          : recipient === 'admin' ? ['admin'] : agents.some((agent) => agent.id === recipient && agent.enabled) ? [recipient] : [];
+          : recipient === 'all' ? agents.filter((agent) => agent.enabled&&!agent.manager).map((agent) => agent.id)
+          : recipient === 'admin' ? [actor.id] : recipient === 'owner' ? ['admin'] : agents.some((agent) => agent.id === recipient && agent.enabled) ? [recipient] : [];
         if (!recipients.length) throw new Error('اختر مستلمًا متاحًا.');
         return json({ ok: true, data: await createManualNotifications(recipients, input.title, input.body) });
       }
@@ -196,12 +207,12 @@ export default async function handler(request) {
       case 'createOrder': {
         const requestedId = isAdmin ? String(input.order?.agentId || '') : actor.id;
         const agent = requestedId ? await readAgent(requestedId) : null;
-        if (requestedId && (!agent || !agent.enabled)) throw new Error('المندوبة المختارة غير متاحة.');
+        if (requestedId && (!agent || !agent.enabled || agent.manager)) throw new Error('المندوبة المختارة غير متاحة.');
         const order = await createOrder(input.order || {}, agent, actor);
         if (!isAdmin && order.agentId !== actor.id) throw new Error('معرّف الطلب مستخدم. أنشئي طلبًا جديدًا.');
         try {
           await createAdminNotification(`new-order:${order.id}`, { kind: 'new_order', orderId: order.id,
-            title: `${actor.impersonatedByAdmin ? `المدير سجّل نيابة عن ${actor.name}` : isAdmin ? 'سجّلت' : `${order.createdByName || 'المندوبة'} سجّلت`} طلبًا رقم ${order.orderNumber}`,
+            title: `${actor.impersonatedByAdmin ? `المدير سجّل نيابة عن ${actor.name}` : actor.manager ? actor.name+' سجّل' : isAdmin ? 'سجّلت' : `${order.createdByName || 'المندوبة'} سجّلت`} طلبًا رقم ${order.orderNumber}`,
             body: `${order.customer} · ${order.city} · ${order.product}${order.items?.length > 1 ? ` + ${order.items.length - 1} منتج` : ''}${order.shipmentReference ? ` · درب السبيل ${order.shipmentReference}` : ' · الشحنة تحتاج مراجعة'}`,
             phone: order.phone, shipmentReference: order.shipmentReference });
         } catch (error) { console.error('New order notification failed', order.id, error instanceof Error ? error.message : error); }
@@ -285,7 +296,7 @@ export default async function handler(request) {
         requireAdmin();
         return json({ ok: true, data: await resetAgentPassword(input.id, input.password) });
       case 'changeMyPassword': {
-        if (isAdmin) throw new Error('هذا الإجراء مخصص للمندوبات.');
+        if (actor.id==='admin' || actor.impersonatedByAdmin) throw new Error('استخدم حسابك الشخصي لتغيير كلمة المرور.');
         const agent = await changeOwnAgentPassword(actor.id, input.currentPassword, input.newPassword);
         const response = json({ ok: true, data: { changed: true } });
         response.headers.append('Set-Cookie', agentSessionCookie(agent));
@@ -301,7 +312,7 @@ export default async function handler(request) {
         requireAdmin();
         const entry = await requireOwnOrder(input.id);
         const agent = input.agentId ? await readAgent(input.agentId) : null;
-        if (input.agentId && (!agent || !agent.enabled)) throw new Error('المندوبة المختارة غير متاحة.');
+        if (input.agentId && (!agent || !agent.enabled || agent.manager)) throw new Error('المندوبة المختارة غير متاحة.');
         if (entry.data.commissionEarnedAt && (agent?.id || '') !== entry.data.agentId) throw new Error('لا يمكن نقل الطلب بعد استحقاق العمولة.');
         const saved = await updateOrder(input.id, { agentId: agent?.id || '', agentName: agent?.name || '' });
         await notifyAdminActivity('assigned', saved, 'تغيّرت مندوبة الطلب', actorLabel);

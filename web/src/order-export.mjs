@@ -8,7 +8,7 @@ const headings = [
   'رقم الطلب', 'تاريخ الإنشاء', 'الزبون', 'رقم الهاتف', 'المصدر',
   'المنتج', 'الكمية', 'سعر القطعة', 'رسوم التوصيل', 'الإجمالي',
   'المحصّل', 'المتبقي', 'حالة الطلب', 'رقم التتبع',
-  'المدينة', 'المنطقة', 'العنوان', 'المندوبة', 'ملاحظات', 'أرقام إضافية', 'الوزن التقريبي (كجم)', 'كل المنتجات', 'طريقة الدفع',
+  'المدينة', 'المنطقة', 'العنوان', 'المندوبة', 'ملاحظات', 'أرقام إضافية', 'الوزن التقريبي (كجم)', 'كل المنتجات', 'طريقة الدفع', 'حالة درب السبيل',
 ];
 
 const statuses = {
@@ -43,7 +43,7 @@ export function exportOrdersCsv(orders) {
       total, order.paid, remaining, statuses[order.status] || order.status,
       order.shipmentReference, order.city, order.area, order.address,
       order.agentName || '', order.notes, (order.additionalPhones || []).map(localPhone).join(' / '), order.weightKg || '',
-      items.map((item) => `${item.product} × ${item.quantity} × ${item.unitPrice}`).join(' | '), order.paymentMethod || 'كاش',
+      items.map((item) => `${item.product} × ${item.quantity} × ${item.unitPrice}`).join(' | '), order.paymentMethod || 'كاش', order.darbStatus||'',
     ].map(csvCell).join(','));
   }
   return '\ufeff' + lines.join('\r\n') + '\r\n';

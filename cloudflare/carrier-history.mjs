@@ -2,7 +2,7 @@ import { darb, exactShipment } from './core.mjs';
 
 const normalize = (value) => String(value || '').trim().toLowerCase().replace(/[\s-]+/g,'_');
 const allowed = {
-  pending:'معلّقة', processing:'قيد المعالجة', on_way:'في الطريق', out_for_delivery:'خرجت للتوصيل',
+  booked:'محجوزة', released:'تم الإفراج عنها', pending:'معلّقة', processing:'قيد المعالجة', on_way:'في الطريق', out_for_delivery:'خرجت للتوصيل',
   postponed:'مؤجلة', delayed:'مؤجلة', rescheduled:'أُعيدت الجدولة', 'مؤجل':'مؤجلة',
   delivery_failed:'تعذّر التوصيل', undelivered:'تعذّر التوصيل', failed:'تعذّر التوصيل',
   delivered:'تم التسليم', completed:'تم التسليم', 'تم_التسليم':'تم التسليم',

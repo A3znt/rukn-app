@@ -17,7 +17,7 @@ export default async function handler(request) {
   if (body.username !== undefined) {
     const agent = await loginAgent(body.username, body.password);
     if (!agent) return json({ ok: false, error: 'بيانات الدخول غير صحيحة.' }, 401);
-    const response = json({ ok: true, actor: { role: 'agent', id: agent.id, name: agent.name } });
+    const response = json({ ok: true, actor: { role: agent.manager?'admin':'agent', manager:Boolean(agent.manager), id: agent.id, name: agent.name } });
     response.headers.append('Set-Cookie', clearSessionCookie());
     response.headers.append('Set-Cookie', agentSessionCookie(agent));
     return response;

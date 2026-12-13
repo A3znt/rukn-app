@@ -14,7 +14,7 @@ export function agentCodePrefix(username) {
 }
 
 export function creatorCodePrefix(actor) {
-  return actor?.role === 'agent' ? agentCodePrefix(actor.username) : 'ZN';
+  return actor?.role === 'agent' || actor?.manager ? agentCodePrefix(actor.username) : 'ZN';
 }
 
 export function formatOrderCode(prefix, serial) {
@@ -45,7 +45,7 @@ export async function allocateOrderCode(actor) {
   const store = ordersStore();
   if (!(await store.get(MIGRATION_KEY))) throw new Error('جاري تحديث أكواد الطلبات. حاول مجددًا بعد دقائق.');
   const prefix = creatorCodePrefix(actor);
-  const ownerId = actor?.role === 'agent' ? actor.id : 'admin';
+  const ownerId = actor?.role === 'agent' || actor?.manager ? actor.id : 'admin';
   for (let attempt = 0; attempt < 30; attempt++) {
     const entry = await store.getWithMetadata(sequenceKey(prefix));
     if (entry?.data?.ownerId && entry.data.ownerId !== ownerId) throw new Error(`رمز الطلب ${prefix} مرتبط بحساب آخر.`);

@@ -16,7 +16,7 @@ export function dashboardMetrics(orders: readonly Order[]) {
   };
 }
 
-export const blankScope = {city:'', agent:'', days:0, active:false, source:''};
+export const blankScope = {carrier:'',city:'', agent:'', days:0, active:false, source:''};
 export function inProgress(order: Pick<Order,'status'>) {
   return !['delivered','cancelled','returned'].includes(order.status);
 }
@@ -25,6 +25,7 @@ export function narrowOrders(orders: Order[], scope: typeof blankScope, now=Date
   const day = 86400000, shift = 7200000;
   const end = (Math.floor((now+shift)/day)+1)*day-shift;
   return orders.filter(o => (!scope.active || inProgress(o)) &&
+    (!scope.carrier || o.darbStatus===scope.carrier) &&
     (!scope.city || o.city===scope.city) &&
     (!scope.agent || (o.agentId || 'none')===scope.agent) &&
     (!scope.source || o.source===scope.source) &&

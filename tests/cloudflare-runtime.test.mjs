@@ -1591,3 +1591,25 @@ test('daily stock alert counts known shortages and does not repeat on the next s
     assert.match((await alerts())[0].body,/ينقص 2/);
   });
 });
+
+test('owner delegates operations without sales commission or authority to create managers',async()=>{
+  const {getActor,agentSessionCookie,loginAgent}=await import('../cloudflare/team.mjs');
+  const {creatorCodePrefix}=await import('../cloudflare/order-codes.mjs');
+  const {default:handler}=await import('../cloudflare/api.mjs');
+  await withContext({DB:fakeD1(),APP_TOKEN:'fixture-only-delegate'},async()=>{
+    const call=async(action,headers,fields={})=>(await handler(new Request('https://rukn.example/api/orders',{method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify({action,...fields})}))).json();
+    const owner={Authorization:'Bearer fixture-only-delegate'};
+    const agent={username:'delegate',name:'مسؤول',password:crypto.randomUUID()};
+    const created=await call('createManager',owner,{agent});
+    assert.equal(created.ok,true);
+    const headers={Cookie:agentSessionCookie(await loginAgent(agent.username,agent.password)).split(';')[0]};
+    const session=await getActor(new Request('https://rukn.example',{headers}));
+    assert.equal(session.manager,true);assert.equal(creatorCodePrefix(session),'DE');
+    const data=(await call('bootstrap',headers)).data;
+    assert.equal(data.actor.role,'admin');assert.equal(data.agents.length,0);
+    assert.equal((await call('createManager',headers,{agent:{...agent,username:'other'}})).ok,false);
+    assert.equal((await call('setAgentEnabled',headers,{id:session.id,enabled:false})).ok,false);
+    assert.equal((await call('setAgentEnabled',owner,{id:session.id,enabled:false})).ok,true);
+    assert.equal(await getActor(new Request('https://rukn.example',{headers})),null);
+  });
+});
