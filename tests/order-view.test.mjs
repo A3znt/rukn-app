@@ -7,7 +7,7 @@ const bundle = await build({
   entryPoints: [fileURLToPath(new URL('../web/src/order-view.ts', import.meta.url))],
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
 });
-const { narrowOrders, blankScope, sortOrders, filterOrders, weeklyOrderActivity, dashboardMetrics } = await import(
+const { displayStage, narrowOrders, blankScope, sortOrders, filterOrders, weeklyOrderActivity, dashboardMetrics } = await import(
   'data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64')
 );
 
@@ -81,4 +81,13 @@ test('open orders, city, agent, channel and Tripoli day intersect',()=>{
   assert.equal(narrowOrders(rows,{...blankScope,active:true}).length,dashboardMetrics(rows).active);
   assert.equal(narrowOrders(rows,{...blankScope,agent:'none'}).length,1);
   assert.equal(sortOrders(rows,'city')[0].city,'بنغازي');
+});
+
+test('Tripoli day boundary and distinct carrier stages',()=>{
+ const days=weeklyOrderActivity([{createdAt:'2026-12-02T21:59:59Z'},{createdAt:'2026-12-02T22:00:00Z'},{createdAt:'2026-12-02T22:01:00Z'}],new Date('2026-12-02T22:05:00Z'));
+ assert.deepEqual(days.map(d=>d.count),[0,0,0,0,0,1,2]);
+ const orders=['released','returning','booked','pending'].map(darbStatus=>({...makeOrder(darbStatus,'2026-12-01',20),darbStatus}));
+ assert.deepEqual(orders.map(displayStage),['released','returning','booked','confirmed']);
+ assert.equal(dashboardMetrics(orders).active,narrowOrders(orders,{...blankScope,active:true}).length);
+ assert.equal(filterOrders(orders,'confirmed','').length,1);
 });

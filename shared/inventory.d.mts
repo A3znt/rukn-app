@@ -7,3 +7,5 @@ export function stockStatus(stock?: StockRow): StockStatus;
 
 type PlannedItem=Partial<StockItem> & {sku?:string};
 export function demandPlan(orders: Array<PlannedItem & {id:string;status:string;items?:PlannedItem[]}>,stock:StockRow[]):Array<{key:string;name:string;requested:number;orders:string[];linked:boolean;row?:StockRow;shortage:number|null;make:number|null}>;
+
+export function needsPacking(order:{status:string;darbStatus?:string}):boolean;

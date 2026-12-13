@@ -1,0 +1,103 @@
+.app-shell .main{background:#f7f5f1}
+.tasks,.week-card{color:#392c26;line-height:1.5;font-size:15px;font-variant-numeric:tabular-nums}
+.tasks button,.week-card button,.desk-link{background:none;color:inherit;border:0;cursor:pointer;padding:0;transition:background .18s,transform .18s}
+.tasks button:active,.week-card button:active,.desk-link:active{transform:scale(.975)}
+.tasks :is(button,a,select,input),.week-card button{font-family:inherit}
+.tasks :is(button,a,select,input):focus-visible,.week-card button:focus-visible{outline:2px solid #aa7134;outline-offset:2px}
+.task-heading,.task-tools,.task-tools label,.task-top,.task-open,.task-meta,.task-meta span,.task-list footer,.task-list footer :is(button,small,a),.task-due,.week-card header,.desk-link{display:flex;align-items:center;gap:8px}
+.task-heading{margin:0 0 16px}
+.task-heading h1{margin:0;font-size:22px;letter-spacing:0}
+.task-heading b{padding:2px 10px;background:#ebe1d3;border-radius:30px;color:#694628}
+.task-heading button,.task-blank button,.week-card footer button{font-weight:bold;color:#805732;margin-inline-start:auto;min-height:38px}
+.task-tiles,.task-list,.week-bars{display:grid;gap:10px}
+.task-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}
+[data-group=calls],[data-type=calls]{--tone:#994828;--tint:#fcf0e9}
+[data-group=returns],[data-type=returns]{--tone:#655079;--tint:#f2eef6}
+[data-group=carrier],[data-type=carrier]{--tone:#256253;--tint:#e8f4ef}
+.task-tiles button,.task-list article,.week-card,.task-blank{min-width:0;background:#fff;border:1px solid #e9e3dc;box-shadow:0 3px 10px #392c2606;border-radius:18px}
+.task-tiles button{display:grid;align-items:center;justify-items:center;grid-template-columns:1fr 1fr;gap:4px;padding:12px 7px 9px}
+.task-tiles svg{color:var(--tone);background:var(--tint);border-radius:50%;padding:7px;box-sizing:content-box}
+.task-tiles strong{font:700 23px Arial}
+.task-tiles span{grid-column:1/-1;font-size:14px;font-weight:650}
+.task-tiles button[aria-pressed=true]{background:#45332a;border-color:#45332a;color:white}
+.task-tools{margin:16px 0}
+.task-tools label,.task-tools select{height:46px;background:#fff;border-radius:13px;border:1px solid #dfd8cf;padding:0 10px;color:#55463b;min-width:0;font-size:14px}
+.task-tools label{flex:1}
+.task-tools select{width:38%;max-width:210px}
+.task-tools label input{width:100%;min-width:0;height:40px;padding:0;box-shadow:none;background:transparent;border:0;font-size:16px}
+.task-tools input::-webkit-search-cancel-button{display:none}
+.tasks svg{flex-shrink:0}
+.task-list{grid-template-columns:repeat(auto-fit,minmax(min(100%,335px),1fr));gap:14px}
+.task-list article{padding:16px;display:flex;flex-direction:column;overflow-wrap:anywhere}
+.task-top bdi{font:bold 17px Arial;direction:ltr}
+.task-top span{font-size:13px;font-weight:bold;color:var(--tone);background:var(--tint);padding:3px 10px;border-radius:20px}
+.task-top time{margin-inline-start:auto;font-size:13px;color:#776d66}
+.tasks .task-open{justify-content:space-between;width:100%;text-align:start;font-size:18px;min-height:41px;margin-top:5px}
+.task-open svg{color:#947861}
+.task-meta{flex-wrap:wrap;gap:6px 18px;font-size:14px;color:#655951}
+.task-meta span{gap:5px}
+.task-meta svg{color:#977046}
+.task-list article p{margin:12px 0;padding:9px 12px;background:#f8f6f2;font-size:14px;color:#53443a;line-height:1.65;border-radius:10px}
+.task-due{margin-bottom:10px;color:#97451d}
+.task-list footer{margin-top:auto;gap:6px}
+.task-list footer small{font-size:12px;gap:4px;flex-wrap:wrap;color:#6a5d54;margin-inline-end:auto}
+.task-list footer bdi{direction:ltr}
+.task-list footer button,.task-list footer a{background:#f5ede2;font-size:14px;border-radius:12px;height:41px;justify-content:center;padding:0 12px;flex-shrink:0;color:#674623;font-weight:650}
+.task-list footer a{background:#215848;color:white}
+.task-blank{text-align:center;padding:34px}
+.week-card{padding:20px;margin:16px 0}
+.week-card header{justify-content:space-between;margin-bottom:12px}
+.week-card h2{font-size:18px;margin:0 0 2px}
+.week-card small,.week-card footer{font-size:13px;color:#72655c}
+.week-card header strong{display:grid;text-align:center;font-size:26px;line-height:1.25}
+.week-card small{font-weight:500}
+.week-bars{grid-template-columns:repeat(7,minmax(0,1fr));gap:1px}
+.week-bars button{min-width:0;display:grid;justify-items:center;font-size:13px;padding:7px 0;gap:5px;border-radius:10px}
+.week-bars button[aria-pressed=true]{background:#f3e6d3}
+.week-bars svg{max-width:85%}
+.week-card footer{margin-top:10px;min-height:38px;display:flex;align-items:center}
+.finance-ratio{border-radius:20px;display:block;margin:15px 0}
+.app-shell .desk-link{background:#49362b;color:#fff;width:100%;border-radius:16px;padding:15px 18px;margin:14px 0;font-size:16px;font-weight:bold}
+.desk-link svg:last-child{margin-inline-start:auto}
+.app-shell .hero{background:#49362b;border-radius:20px;min-height:0;box-shadow:none}
+.app-shell .hero:before,.app-shell .hero:after{display:none}
+@media screen and (max-width:760px){
+ .app-shell{display:flex;flex-direction:column;height:100dvh;overflow:hidden;min-height:0}
+ .app-shell>.main{flex:1 1 0;width:100%;min-height:0;overflow-y:auto;padding-bottom:0}
+ .app-shell>.main .content{padding:16px 14px 24px}
+ .app-shell>.bottom-tabs{position:relative;inset:auto;transform:none;flex:0 0 auto;width:100%;max-width:none;border-radius:0;border:0;border-top:1px solid #e5ddd4;padding:7px 8px calc(7px + env(safe-area-inset-bottom));box-shadow:0 -4px 16px #33201207;margin:0}
+ .week-card{padding:15px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .task-list article,.week-card{animation:task-in .22s ease-out both}
+ @keyframes task-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+}
+
+.app-shell .hero-summary button{border:0;padding:0;min-height:44px}
+.app-shell .hero-summary{padding:6px 12px}
+.app-shell .hero-summary button span{font-size:14px}
+.app-shell .hero-copy h1{font-size:24px}
+.app-shell .hero-copy p{margin:3px 0 8px}
+.app-shell .hero-copy .btn.light{font-size:15px}
+.app-shell .hero .hero-copy .eyebrow{display:none}
+.app-shell .hero{padding:16px;gap:10px}
+.app-shell .hero-summary button strong{font-size:23px}
+.app-shell .status-shortcut span{font-size:14px}
+.app-shell .bottom-tabs button{padding:4px 0;height:55px;line-height:1.3;gap:3px}
+.app-shell .bottom-tabs button span{font-size:12px}
+.app-shell .task-list article p,.app-shell .task-meta{font-size:15px}
+@media screen and (max-width:760px){
+ .app-shell .hero-copy{display:grid;grid-template-columns:1fr auto;align-items:center}
+ .app-shell .hero-copy .btn.light{grid-column:2;grid-row:1/3;width:auto;min-width:0;padding:0 12px;margin:0;font-size:13px}
+ .app-shell .hero-copy .btn.light svg:last-child{display:none}
+ .app-shell .hero-copy p{margin:0;font-size:13px}
+ .app-shell .hero-copy h1{margin:0;font-size:21px}
+ .app-shell .hero-summary button:first-child{border-inline-end:1px solid #806957;padding-inline-end:12px}
+}
+@media screen and (max-width:355px){
+ .app-shell .hero-copy{display:block}
+ .app-shell .hero-copy .btn.light{width:100%;margin-top:8px}
+ .app-shell .hero-summary button span{font-size:12px}
+}
+
+.app-shell .rhythm-finance-legend i.is-pending{background:#b27a48}

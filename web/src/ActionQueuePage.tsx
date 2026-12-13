@@ -1,54 +1,54 @@
-import { useState } from 'react';
-import { orderNumber, type Order } from './api';
-import type { ActionEntry, ActionKind } from './action-queue.mjs';
-import './action-queue.css';
-import { orderAssignee } from './order-follow-up.mjs';
+import {useState} from 'react';
+import {AlarmClock,ArrowLeft,CalendarClock,CheckCheck,ChevronLeft,MapPin,Phone,RotateCcw,Search,Truck,UserRound,X,ClipboardCheck} from 'lucide-react';
+import {orderNumber,type Order} from './api';
+import type {ActionEntry,ActionKind} from './action-queue.mjs';
+import {carrierLabel} from './carrier-label.mjs';
+import {localPhone} from '../../shared/phone.mjs';
 
-const groups: Record<ActionKind, { label: string; next: string }> = {
-  review: { label: 'تحتاج مراجعة', next: 'راجع الطلب وحالة الشحنة في درب السبيل قبل أي إعادة إرسال.' },
-  failed: { label: 'تعذّر التوصيل', next: 'راجع سبب التعذّر وحدّد الإجراء المناسب مع المندوبة.' },
-  ready: { label: 'جاهزة لإعادة الإرسال', next: 'راجع البيانات المحفوظة وتأكد من عدم وجود شحنة قبل الإرسال.' },
-  replacement: { label: 'ملغاة ولها بدائل', next: 'طابق المنتج والكمية وراجع الطلب البديل؛ لن تُعاد توجيه الشحنة تلقائيًا.' },
-  replacementReview: { label: 'راجعة أو ملغية', next: 'راجع السبب. لو كان خللًا فنيًا وتأكدت إن الزبون ما زال يبيها، افتح الطلب وجهّز بديل.' },
-  returning: { label: 'راجعة في الطريق', next: 'استنى تأكيد الرجوع قبل ما تسجّل طلبية بديلة.' },
-  postponed: { label: 'مؤجلة', next: 'راجع سبب التأجيل وموعد المتابعة.' },
-  stale: { label: 'بدون تحديث في ركن منذ 48 ساعة', next: 'تحقق من آخر حالة للشحنة في درب السبيل.' },
+const groups:Record<ActionKind,string>={
+ review:'مراجعة الشحنة',failed:'تعذّر التوصيل',ready:'جاهز للإرسال',replacement:'بديل متاح',
+ replacementReview:'مراجعة الإرجاع',returning:'راجع في الطريق',postponed:'مؤجل',stale:'تجاوز 48 ساعة',released:'تم الإفراج عنها'
 };
-const groupKeys = Object.keys(groups) as ActionKind[];
-const timestamp = new Intl.DateTimeFormat('ar-LY', { dateStyle: 'short', timeStyle: 'short' });
-
-export default function ActionQueuePage({ entries, onOpen }: {
-  entries: ActionEntry[];
-  onOpen: (order: Order) => void;
-}) {
-  const [filter, setFilter] = useState<ActionKind | 'all'>('all');
-  const visible = entries.filter((entry) => filter === 'all' || entry.kind === filter);
-  return <section className="panel action-queue" aria-label="قائمة الطلبات التي تحتاج إجراء">
-    <div className="filters action-queue-filters" role="group" aria-label="فلترة حسب سبب المتابعة">
-      <button type="button" className={filter === 'all' ? 'selected' : ''} aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>الكل ({entries.length})</button>
-      {groupKeys.map((key) => <button type="button" key={key} aria-pressed={filter === key}
-        className={filter === key ? 'selected' : ''} onClick={() => setFilter(key)}>
-        {groups[key].label} ({entries.filter((entry) => entry.kind === key).length})
-      </button>)}
-    </div>
-    {!visible.length ? <p className="action-queue-empty" role="status">{filter === 'all' ? 'ما فيش طلبيات تحتاج إجراء توا.' : 'ما فيش طلبيات في التصنيف هذا.'}</p> :
-      <ul className="action-queue-list" aria-label="طلبات المتابعة">
-        {visible.map(({ order, kind, updated }) => {
-          const reason = order.darbStatus === 'not_found' ? 'حالة الشحنة بانتظار التحقق.' :
-            kind === 'review' ? order.shippingError || order.carrierReason :
-            ['failed', 'postponed', 'replacement', 'replacementReview', 'returning'].includes(kind) ? order.manualCancellationReason || order.carrierReason : '';
-          const followUp = orderAssignee(order);
-          return <li className="action-queue-row" key={order.id}>
-            <div>
-              <h2><bdi>{orderNumber(order)}</bdi> · {groups[kind].label}</h2>
-              <p>المتابعة: {followUp} · آخر تحديث في ركن: {updated === null ? 'غير متوفر' : timestamp.format(updated)}</p>
-              {order.darbStatus && <p>حالة درب السبيل: <bdi>{order.darbStatus === 'not_found' ? 'بانتظار التحقق' : order.darbStatus}</bdi></p>}
-              {reason && <p>السبب: {reason}</p>}
-              <p className="action-queue-next">{groups[kind].next}</p>
-            </div>
-            <button type="button" className="btn ghost" aria-label={`فتح الطلب ${orderNumber(order)}`} onClick={() => onOpen(order)}>فتح الطلب</button>
-          </li>;
-        })}
-      </ul>}
-  </section>;
+const buckets=[
+ {key:'calls',label:'تواصل',icon:Phone,types:['postponed','failed']},
+ {key:'carrier',label:'تحقّق',icon:ClipboardCheck,types:['review','ready','stale','released']},
+ {key:'returns',label:'إرجاع',icon:RotateCcw,types:['replacement','replacementReview','returning']}
+];
+const date=new Intl.DateTimeFormat('ar-LY',{day:'numeric',month:'short',timeZone:'Africa/Tripoli'});
+export default function ActionQueuePage({entries,onOpen}:{entries:ActionEntry[];onOpen:(order:Order)=>void}){
+ const [focus,setFocus]=useState('');
+ const [q,setQ]=useState('');
+ const [reason,setReason]=useState('');
+ const needle=q.trim().toLowerCase().replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)%16));
+ const matches=entries.filter(({order:o})=>[orderNumber(o),o.customer,o.agentName,o.createdByName,o.city,o.area,o.phone,localPhone(o.phone),o.shipmentReference].join(' ').toLowerCase().includes(needle));
+ const category=buckets.find(b=>b.key===focus);
+ const scope=matches.filter(e=>!category||category.types.includes(e.kind));
+ const visible=scope.filter(e=>!reason||reason===e.kind);
+ function reset(){setFocus('');setQ('');setReason('')}
+ return <section className="tasks" aria-label="متابعة الطلبات">
+   <div className="task-heading"><h1>متابعة الطلبات</h1><b>{entries.length}</b>{(focus||q||reason)&&<button onClick={reset}>عرض الكل</button>}</div>
+   <div className="task-tiles">{buckets.map(({key,label,icon:Icon,types})=><button key={key} data-group={key} aria-pressed={focus===key} onClick={()=>{setFocus(key===focus?'':key);setReason('')}}>
+    <Icon size={19}/><strong>{matches.filter(e=>types.includes(e.kind)).length}</strong><span>{label}</span></button>)}</div>
+   <div className="task-tools"><label><Search size={17}/><input aria-label="بحث في المتابعة" placeholder="كود، مدينة، زبون…" type="search" value={q} onChange={e=>{setQ(e.target.value);setReason('')}}/>{q&&<button aria-label="إفراغ البحث" onClick={()=>setQ('')}><X size={16}/></button>}</label>
+   <select aria-label="سبب المتابعة" value={reason} onChange={e=>setReason(e.target.value)}><option value="">كل الأسباب</option>
+    {Array.from(new Set(scope.map(e=>e.kind))).map(k=><option value={k} key={k}>{groups[k]} ({scope.filter(e=>e.kind===k).length})</option>)}</select></div>
+   {!visible.length&&<div className="task-blank"><CheckCheck size={26}/><p>{entries.length?'لا توجد طلبات مطابقة':'اكتملت المتابعة'}</p>{entries.length>0&&<button onClick={reset}>عرض الكل</button>}</div>}
+   <div className="task-list">{visible.map(({kind,order:o,updated})=>{
+    const calls=kind==='postponed'||kind==='failed';
+    const assigned=o.agentName||o.createdByName||'غير مسند';
+    const due=calls&&o.followUp?.at;
+    const label=kind==='replacementReview'?o.status==='cancelled'?'ملغي':'مرتجع':groups[kind];
+    const info=kind==='released'?'سجّل الناقل الإفراج عن الشحنة. راجع سجلّها قبل أي إجراء.':kind==='stale'?'لم تتغيّر بيانات الطلب في ركن منذ 48 ساعة على الأقل.':kind==='review'?['cancelled','returned'].includes(o.status)?'حالة ركن تختلف عن شركة التوصيل. راجع السجل.':o.shippingError||'راجع بيانات الشحنة.':kind==='returning'?'بانتظار تأكيد الرجوع.':o.carrierReason||o.manualCancellationReason||(calls?'لم يذكر الناقل السبب.':'راجع سجل الشحنة.');
+    return <article key={o.id} data-type={buckets.find(b=>b.types.includes(kind))?.key}>
+     <div className="task-top"><bdi>{orderNumber(o)}</bdi><span>{label}</span>{updated&&<time title="آخر تعديل للطلب">{date.format(updated)}</time>}</div>
+     <button className="task-open" onClick={()=>onOpen(o)} aria-label={'فتح الطلب '+orderNumber(o)}><strong>{o.customer}</strong><ChevronLeft size={19}/></button>
+     <div className="task-meta"><span><MapPin size={14}/>{o.city}{o.area&&o.city!==o.area?'، '+o.area:''}</span><span><UserRound size={14}/>{assigned}</span></div>
+     <p>{info}</p>
+     {due&&<div className="task-due"><CalendarClock size={16}/><bdi>{due.replace('T',' ')}</bdi>{Date.parse(due+'+02:00')<=Date.now()?' · حان الموعد':''}</div>}
+     <footer><small>{kind==='stale'?<AlarmClock size={15}/>:<Truck size={15}/>}{carrierLabel(o.darbStatus)===label?'درب السبيل':carrierLabel(o.darbStatus)}{o.shipmentReference&&<bdi>#{o.shipmentReference}</bdi>}</small>
+       {calls&&o.phone&&<a href={'tel:'+localPhone(o.phone)} aria-label={'اتصال بالزبون للطلب '+orderNumber(o)}><Phone size={16}/></a>}
+       <button onClick={()=>onOpen(o)}>التفاصيل <ArrowLeft size={15}/></button></footer>
+    </article>
+   })}</div>
+ </section>
 }

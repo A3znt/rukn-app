@@ -12,10 +12,11 @@ export default function FinanceFlow({ finance }: { finance:FinanceSummary }) {
         <button type="button" aria-pressed={visible==='delivered'} onClick={()=>setVisible('delivered')}>مسلّمة</button>
         <button type="button" aria-pressed={visible==='pending'} onClick={()=>setVisible('pending')}>غير مسلّمة</button>
       </div></div>
-    <div className="rhythm-finance-track" aria-hidden="true">
-      <i style={{width:pct+'%',opacity:visible==='pending'?.24:1}} />
-      <i style={{width:total?(100-pct)+'%':'0%',opacity:visible==='delivered'?.24:1}} />
-    </div>
+    <svg className="finance-ratio" aria-hidden="true" width="100%" height="14" viewBox="0 0 100 10" preserveAspectRatio="none">
+     <rect width="100" height="10" fill="#ede4d8"/>
+     <rect x={100-pct} width={pct} height="10" fill="#60775e" opacity={visible==='pending'?.24:1}/>
+     <rect width={total?100-pct:0} height="10" fill="#b27a48" opacity={visible==='delivered'?.24:1}/>
+    </svg>
     <div className="rhythm-finance-legend" aria-live="polite">
       {visible!=='pending' && <span><i /> مسلّمة: <b>{finance.deliveredOrders}</b> · {money(finance.deliveredGross)}</span>}
       {visible!=='delivered' && <span><i className="is-pending" /> غير مسلّمة: <b>{finance.pendingOrders}</b> · {money(finance.pendingGross)}</span>}

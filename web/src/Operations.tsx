@@ -1,9 +1,10 @@
+import { needsPacking } from '../../shared/inventory.mjs';
 import { useState } from 'react';
 import { Boxes, ChevronDown, ArrowLeft, Wallet, MapPin, PackageCheck } from 'lucide-react';
 import { orderNumber, orderTotal, money, type Order } from './api';
 
 export function Packing({orders,open}:{orders:Order[];open:(o:Order)=>void}){
-  const list=orders.filter(o=>o.status==='confirmed'||o.status==='processing');
+  const list=orders.filter(needsPacking);
   if(!list.length)return null;
   const groups=new Map<string,Order[]>();
   for(const o of list) {
@@ -12,7 +13,7 @@ export function Packing({orders,open}:{orders:Order[];open:(o:Order)=>void}){
   }
   const pieces=(rows:Order[])=>rows.reduce((n,o)=>n+(o.items?.length?o.items:[o]).reduce((s,item)=>s+item.quantity,0),0);
   return <details className="ops-box">
-    <summary><Boxes size={20}/><span>قائمة التجهيز<small>قيد التجهيز والمعالجة ضمن نتائج البحث</small></span><strong>{pieces(list)} قطعة</strong><ChevronDown size={16}/></summary>
+    <summary><Boxes size={20}/><span>قائمة التجهيز<small>التجهيز والقبول والمعالجة ضمن نتائج البحث</small></span><strong>{pieces(list)} قطعة</strong><ChevronDown size={16}/></summary>
     <div className="ops-body">{[...groups].sort(([a],[b])=>a.localeCompare(b,'ar')).map(([city,rows])=>{
       const items=new Map<string,number>();
       for(const o of rows)for(const item of o.items?.length?o.items:[o]){

@@ -23,11 +23,17 @@ export function stockStatus(stock) {
   return stock.ready <= stock.threshold ? 'low' : 'ready';
 }
 
+export function needsPacking(order) {
+  return !order.deletedAt && !order.carrierDeletedAt &&
+    ['confirmed','processing'].includes(order.status) &&
+    !['released','returning','return_in_transit','not_found','cancelled','canceled','returned','completed','delivered'].includes(order.darbStatus);
+}
+
 // Planning only. Count each live order once, even when several lines share a variant.
 export function demandPlan(orders, stock) {
   const groups=new Map();
   for (const order of orders) {
-    if(order.deletedAt || order.carrierDeletedAt || !['confirmed','processing'].includes(order.status)) continue;
+    if(!needsPacking(order)) continue;
     for(const line of order.items?.length ? order.items : [order]) {
       if(!Number.isInteger(line.quantity)||line.quantity<1)continue;
       const linked=Boolean(line.warehouseProductId && line.warehouseVariantId);

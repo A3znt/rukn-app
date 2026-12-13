@@ -50,9 +50,9 @@ test('standalone web app colors match browser theme and refresh offline cache', 
   assert.equal(manifest.dir, 'rtl');
 });
 
-test('holographic overview chart is calculated from order dates instead of fixture data', async () => {
+test('weekly overview chart is calculated from order dates instead of fixture data', async () => {
   const [view, dashboard, chart] = await Promise.all([read('web/src/main.tsx'), read('web/src/order-view.ts'), read('web/src/ActivityChart.tsx')]);
-  assert.match(chart, /rhythm-activity/);
+  assert.match(chart, /week-bars/);
   assert.match(view, /ActivityChart days=\{weeklyActivity\}/);
   assert.match(view, /weeklyOrderActivity\(data\.orders\)/);
   assert.match(chart, /day\.count/);

@@ -4,6 +4,6 @@ export const isReturnInTransit = (value) => returningStatuses.has(String(value |
 
 export function canReplaceReturnedOrder(order) {
   return Boolean(order && !order.deletedAt && !order.carrierDeletedAt && !isReturnInTransit(order.darbStatus) &&
-    ['returned', 'cancelled'].includes(order.status) && order.darbStatus !== 'not_found' &&
+    ['returned', 'cancelled'].includes(order.status) && !['released','booked','not_found'].includes(order.darbStatus) &&
     !(Number(order.paid || 0) > 0) && !order.commissionEarnedAt && !order.commissionPaidAt);
 }

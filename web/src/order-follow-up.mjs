@@ -19,6 +19,8 @@ export function orderFollowUp(order) {
   if (order.darbStatus === 'not_found') {
     return { next: 'حالة الشحنة بانتظار التحقق. لا تعاود الإرسال قبل تأكيدها.', section: 'shipping' };
   }
+  if(order.darbStatus==='released') return {next:'راجع سجل الإفراج لدى درب السبيل قبل أي إجراء.',section:'shipping'};
+  if(order.darbStatus==='returning') return {next:'انتظر تأكيد رجوع الشحنة من درب السبيل.',section:'shipping'};
   if (order.status === 'attention') {
     if (canCorrectShipment(order)) {
       return {

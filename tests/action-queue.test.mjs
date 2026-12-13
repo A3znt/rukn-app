@@ -51,3 +51,8 @@ test('follow-up includes cancelled, returned and return-in-transit orders but dr
     order('e', 'confirmed', { replacementOfId: 'd' }),
   ]), [['a', 'replacementReview'], ['b', 'replacementReview'], ['c', 'returning']]);
 });
+
+test('released is distinct from a confirmed return and calls due today come first',()=>{
+  assert.deepEqual(summarize([order('v','returned',{darbStatus:'released'}),order('p','postponed',{followUp:{at:'2026-12-04T13:00'}}),order('a','attention')]),
+    [['p','postponed'],['a','review'],['v','released']]);
+});

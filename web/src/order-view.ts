@@ -1,14 +1,22 @@
 import { orderNumber, orderTotal, type Order, type OrderStatus } from './api';
 import { localPhone } from '../../shared/phone.mjs';
 
+export type DisplayStage=OrderStatus|'booked'|'released'|'returning';
+export function displayStage(order: Pick<Order,'status'> & Partial<Pick<Order,'darbStatus'>>):DisplayStage {
+  if (order.status==='attention'||order.status==='creating') return order.status;
+  const code=order.darbStatus;
+  if(code==='return_in_transit') return 'returning';
+  return code==='released'||code==='returning'||code==='booked'?code:order.status;
+}
+
 export function dashboardMetrics(orders: readonly Order[]) {
   const active = orders.filter((order) => !['cancelled', 'returned'].includes(order.status));
   const revenue = active.reduce((sum, order) => sum + orderTotal(order), 0);
   const paid = active.reduce((sum, order) => sum + order.paid, 0);
   return {
     total: orders.length,
-    active: active.filter((order) => order.status !== 'delivered').length,
-    onWay: active.filter((order) => order.status === 'on_way').length,
+    active: orders.filter(inProgress).length,
+    onWay: orders.filter((order) => displayStage(order) === 'on_way').length,
     revenue,
     paid,
     due: Math.max(0, revenue - paid),
@@ -17,8 +25,8 @@ export function dashboardMetrics(orders: readonly Order[]) {
 }
 
 export const blankScope = {carrier:'',city:'', agent:'', days:0, active:false, source:''};
-export function inProgress(order: Pick<Order,'status'>) {
-  return !['delivered','cancelled','returned'].includes(order.status);
+export function inProgress(order: Pick<Order,'status'> & Partial<Pick<Order,'darbStatus'>>) {
+  return !['delivered','cancelled','returned','released','returning'].includes(displayStage(order));
 }
 export function narrowOrders(orders: Order[], scope: typeof blankScope, now=Date.now()) {
   // Use Tripoli calendar days even on phones configured for another time zone.
@@ -40,7 +48,7 @@ export function filterOrders(orders: readonly Order[], status: 'all' | OrderStat
   const phone = /^[+()0-9\s-]+$/.test(needle) ? needle.replace(/\D/g,'') : '';
   const terms=needle.split(/\s+/);
   return orders.filter((order) => {
-    if (status !== 'all' && order.status !== status) return false;
+    if (status !== 'all' && displayStage(order) !== status) return false;
     if (!needle) return true;
     const searchable = [
       orderNumber(order), order.customer, order.phone, localPhone(order.phone), ...(order.additionalPhones || []).flatMap((phone) => [phone, localPhone(phone)]), order.product, order.sku,
@@ -61,17 +69,13 @@ export interface DayActivity { label: string; count: number }
  * Counts only orders actually present in the signed-in user's bootstrap data.
  */
 export function weeklyOrderActivity(orders: readonly Pick<Order, 'createdAt'>[], now = new Date()): DayActivity[] {
-  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const formatter = new Intl.DateTimeFormat('ar-LY', { weekday: 'short' });
-  return Array.from({ length: 7 }, (_, index) => {
-    const start = new Date(midnight);
-    start.setDate(midnight.getDate() - 6 + index);
-    const end = new Date(start);
-    end.setDate(start.getDate() + 1);
-    const from = start.getTime();
-    const to = end.getTime();
+  const day=86400000, shift=7200000;
+  const midnight=Math.floor((now.getTime()+shift)/day)*day-shift;
+  const formatter = new Intl.DateTimeFormat('ar-LY', {day:'numeric',month:'short',timeZone:'Africa/Tripoli'});
+  return Array.from({ length: 7 }, (_,index)=>{
+    const from=midnight-(6-index)*day, to=from+day;
     return {
-      label: formatter.format(start),
+      label: formatter.format(from),
       count: orders.reduce((total, order) => {
         const created = Date.parse(order.createdAt);
         return total + (Number.isFinite(created) && created >= from && created < to ? 1 : 0);

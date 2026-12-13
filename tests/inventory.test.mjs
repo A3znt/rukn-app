@@ -46,7 +46,7 @@ test('stock saves use a separate key and reject invalid inputs and concurrent ch
 test('packing demand excludes closed shipments, splits variants and subtracts manufacturing only in the forecast',async()=>{
  const {demandPlan}=await import('../shared/inventory.mjs');
  const orders=['processing','confirmed','on_way','cancelled','delivered','returned','postponed'].map((status,id)=>({id,status,items:[line(6),line(1),line(1,'untracked')]}));
- const [a,b]=demandPlan([...orders,{...orders[0],deletedAt:'today'}],[input]);
+ const [a,b]=demandPlan([...orders,{...orders[0],darbStatus:"released"},{...orders[0],darbStatus:"returning"},{...orders[0],deletedAt:'today'}],[input]);
  assert.deepEqual(a.orders,[0,1]);assert.equal(a.requested,14);assert.equal(a.shortage,11);assert.equal(a.make,1);assert.equal(b.shortage,null);
 });
 test('reminder timestamps use Tripoli time and protect against stale writes',async()=>{

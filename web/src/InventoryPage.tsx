@@ -63,7 +63,7 @@ export default function InventoryPage({ editable, orders, open }: { editable: bo
     [item.name,item.sku,item.attributes].join(' ').toLowerCase().includes(needle) &&
     (filter === 'all' || item.active && (filter === 'ready' && Boolean(row?.ready) || filter === 'making' && Boolean(row?.making) ||
       filter === 'low' && (status === 'low' || status === 'empty') || filter === 'untracked' && status === 'untracked')));
-  const maximum = Math.max(1, ...visible.map(({ row }) => (row?.ready || 0) + (row?.making || 0)));
+  const maximum = Math.max(1, ...inventory.map(({ row }) => (row?.ready || 0) + (row?.making || 0)));
   const cards = [
     { key:'ready', icon:Box, name:'جاهز للبيع', value:hasCounts?ready:'—', unit:'وحدة' },
     { key:'making', icon:Factory, name:'قيد التصنيع', value:hasCounts?making:'—', unit:'وحدة' },
@@ -108,7 +108,10 @@ export default function InventoryPage({ editable, orders, open }: { editable: bo
           {visible.map(({ item, key, row, status }) => <article key={key} className="inventory-row">
             <div><h3>{item.name}</h3><p><bdi>{item.sku}</bdi>{item.attributes ? ' · ' + item.attributes : ''}</p><span className={'inventory-state '+status}>{item.active ? labels[status] : 'غير متاح للطلب في درب السبيل'}</span></div>
             <div className="inventory-data">
-              {row ? <><div className="inventory-bar" aria-hidden="true"><i style={{width: 100 * row.ready / maximum + '%'}} /><i style={{width: 100 * row.making / maximum + '%'}} /></div>
+              {row ? <><svg className="inventory-bar" aria-hidden="true" viewBox={`0 0 ${maximum} 10`} preserveAspectRatio="none" width="100%" height="10">
+                <rect x={maximum-row.ready} width={row.ready} height="10" fill="#59765d"/>
+                <rect x={maximum-row.ready-row.making} width={row.making} height="10" fill="#b27a48"/>
+              </svg>
                 <small>جاهز: <b>{row.ready}</b> · قيد التصنيع: <b>{row.making}</b></small><small>آخر تحديث: {dateTime.format(new Date(row.updatedAt))}</small></> : <small>الكميات غير مسجّلة. هذا لا يعني أن المخزون صفر.</small>}
               {editable && row?.history?.length ? <details className="stock-log"><summary>الكميات السابقة</summary>{row.history.map((h,i)=><small key={i}>{dateTime.format(new Date(h.updatedAt))} · جاهز {h.ready} · تصنيع {h.making}</small>)}</details>:null}
             </div>

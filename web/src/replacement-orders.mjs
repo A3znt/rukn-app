@@ -26,7 +26,7 @@ export function buildReplacementSuggestions(orders) {
   for (const order of orders) {
     if (order.deletedAt || order.carrierDeletedAt) continue;
     if (order.status === 'cancelled') {
-      cancelled.push(order);
+      if (!order.darbStatus || ['cancelled','canceled'].includes(order.darbStatus)) cancelled.push(order);
       continue;
     }
     const existingShipment = Boolean(text(order.shipmentReference));

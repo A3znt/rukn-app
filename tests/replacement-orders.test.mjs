@@ -8,7 +8,7 @@ const order = (id, patch = {}) => ({
   warehouseProductId: 'p1', warehouseVariantId: 'v1', quantity: 1,
   city: 'جنزور', createdAt: '2026-11-26T10:00:00Z', updatedAt: '2026-12-07T10:00:00Z', ...patch,
 });
-const cancelled = order('cancelled', { status: 'cancelled' });
+const cancelled = order('cancelled', { status: 'cancelled', darbStatus:'cancelled' });
 const ready = (id, patch) => order(id, {
   status: 'attention', readyToRetry: true, darbStatus: '', shipmentReference: '', ...patch,
 });
@@ -57,4 +57,12 @@ test('shows cancellation with matches only to callers that supply suggestions an
   assert.equal(buildActionQueue(orders).some(x => x.kind === 'replacement'), false);
   assert.equal(buildActionQueue(orders, Date.now(), suggestions).find(x => x.kind === 'replacement').order.id, cancelled.id);
   assert.deepEqual(orders, snapshot);
+});
+
+test('a conflicting carrier record never suggests reusing a shipment',()=>{
+  for (const darbStatus of ['released','booked','pending','returning']) {
+    const rows=[{...cancelled,darbStatus},ready('candidate')];
+    assert.equal(buildReplacementSuggestions(rows).size,0);
+    assert.equal(buildActionQueue(rows).some(x=>x.kind.startsWith('replacement')),false);
+  }
 });

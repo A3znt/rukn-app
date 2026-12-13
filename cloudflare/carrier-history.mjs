@@ -2,7 +2,7 @@ import { darb, exactShipment } from './core.mjs';
 
 const normalize = (value) => String(value || '').trim().toLowerCase().replace(/[\s-]+/g,'_');
 const allowed = {
-  booked:'محجوزة', released:'تم الإفراج عنها', pending:'معلّقة', processing:'قيد المعالجة', on_way:'في الطريق', out_for_delivery:'خرجت للتوصيل',
+  info:'معلومات الشحنة',referenced:'تحديث المرجع',assigned:'إسناد الشحنة',accepted:'قبول الشحنة',rejected:'رفض الشحنة',booked:'تم قبول الطلب', released:'تم الإفراج عنها', pending:'معلّقة', processing:'قيد المعالجة', on_way:'في الطريق', out_for_delivery:'خرجت للتوصيل',
   postponed:'مؤجلة', delayed:'مؤجلة', rescheduled:'أُعيدت الجدولة', 'مؤجل':'مؤجلة',
   delivery_failed:'تعذّر التوصيل', undelivered:'تعذّر التوصيل', failed:'تعذّر التوصيل',
   delivered:'تم التسليم', completed:'تم التسليم', 'تم_التسليم':'تم التسليم',
@@ -15,7 +15,7 @@ const time = (value) => {
   return Number.isFinite(stamp) ? new Date(stamp).toISOString() : '';
 };
 export function normalizeCarrierHistory(payload) {
-  const rows = Array.isArray(payload) ? payload : payload?.results;
+  const rows = Array.isArray(payload) ? payload : payload?.timeline ?? payload?.results;
   if (!Array.isArray(rows)) throw new Error('درب السبيل لم يرجع سجلًا قابلًا للعرض.');
   const unique = new Map();
   for (const [index,row] of rows.entries()) {
@@ -40,6 +40,7 @@ export async function carrierHistory(order) {
   }
   try {
     const history = await darb('GET', '/api/local/shipments/timeline/' + encodeURIComponent(reference));
+    if(history?._id && order.shipmentId && String(history._id)!==String(order.shipmentId))throw Error('مرجع مختلف');
     const rows = normalizeCarrierHistory(history);
     if (rows.length) return { source:'timeline', rows };
   } catch (error) {

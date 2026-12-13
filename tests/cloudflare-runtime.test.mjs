@@ -1613,3 +1613,8 @@ test('owner delegates operations without sales commission or authority to create
     assert.equal(await getActor(new Request('https://rukn.example',{headers})),null);
   });
 });
+
+test('carrier timeline envelope uses types and timestamps, newest first', async()=>{
+ const {normalizeCarrierHistory}=await import('../cloudflare/carrier-history.mjs');
+ assert.deepEqual(normalizeCarrierHistory({_id:'a',timeline:[{type:'booked',timestamp:'2026-12-01T08:00:00Z'},{type:'released',timestamp:'2026-12-02T08:00:00Z'}]}).map(r=>r.label),['تم الإفراج عنها','تم قبول الطلب']);
+});
