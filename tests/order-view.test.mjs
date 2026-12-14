@@ -7,7 +7,7 @@ const bundle = await build({
   entryPoints: [fileURLToPath(new URL('../web/src/order-view.ts', import.meta.url))],
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
 });
-const { displayStage, narrowOrders, blankScope, sortOrders, filterOrders, weeklyOrderActivity, dashboardMetrics } = await import(
+const { codeList, taskMatches, displayStage, narrowOrders, blankScope, sortOrders, filterOrders, weeklyOrderActivity, dashboardMetrics } = await import(
   'data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64')
 );
 
@@ -90,4 +90,27 @@ test('Tripoli day boundary and distinct carrier stages',()=>{
  assert.deepEqual(orders.map(displayStage),['released','returning','booked','confirmed']);
  assert.equal(dashboardMetrics(orders).active,narrowOrders(orders,{...blankScope,active:true}).length);
  assert.equal(filterOrders(orders,'confirmed','').length,1);
+});
+
+test('multi-code paste matches current numbers exactly and keeps each order once',()=>{
+ const a={...makeOrder('01','2026-12-01',20),orderNumber:'SA001',shipmentReference:'81234567'};
+ const b={...a,orderNumber:'ZN009',id:'02',shipmentReference:'81234568'};
+ const codes='sa٠٠١، 81234567\n #ZN009 SA001';
+ assert.deepEqual(codeList(codes),['SA001','81234567','ZN009']);
+ assert.deepEqual(filterOrders([a,b],'all',codes),[a,b]);
+ assert.deepEqual(filterOrders([a,b],'all','8123456 999999'),[]);
+ assert.deepEqual(codeList('طرابلس شارع 5000'),[]);
+});
+test('inclusive Tripoli dates and actionable tasks exclude unrelated orders',()=>{
+ const a={...makeOrder('01','2026-12-13T22:00:00Z',20),paymentMethod:'كاش'};
+ const scope={...blankScope,from:'2026-12-14',to:'2026-12-14',payment:'كاش'};
+ assert.deepEqual(narrowOrders([a,{...a,paymentMethod:'حوالة'},{...a,createdAt:'2026-12-14T22:00:00Z'},{...a,createdAt:'2026-12-13T21:59:59Z'}],scope),[a]);
+ assert.equal(taskMatches({...a,status:'delivered'},'balance'),true);
+ assert.equal(taskMatches({...a,status:'cancelled'},'balance'),false);
+ assert.equal(taskMatches({...a,status:'delivered',paid:100},'balance'),false);
+ assert.equal(taskMatches({...a,confirmationSms:'unknown'},'sms'),true);
+ assert.equal(taskMatches({...a,darbStatus:'released'},'packing'),false);
+ const due={...a,status:'postponed',followUp:{at:'2026-12-14T12:00'}};
+ assert.equal(taskMatches(due,'due',Date.parse('2026-12-14T09:59:59Z')),false);
+ assert.equal(taskMatches(due,'due',Date.parse('2026-12-14T10:00:00Z')),true);
 });

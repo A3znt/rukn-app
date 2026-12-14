@@ -1,3 +1,4 @@
+import {needsPacking} from '../../shared/inventory.mjs';
 import { orderNumber, orderTotal, type Order, type OrderStatus } from './api';
 import { localPhone } from '../../shared/phone.mjs';
 
@@ -24,7 +25,7 @@ export function dashboardMetrics(orders: readonly Order[]) {
   };
 }
 
-export const blankScope = {carrier:'',city:'', agent:'', days:0, active:false, source:''};
+export const blankScope = {from:'',to:'',task:'',payment:'',carrier:'',city:'', agent:'', days:0, active:false, source:''};
 export function inProgress(order: Pick<Order,'status'> & Partial<Pick<Order,'darbStatus'>>) {
   return !['delivered','cancelled','returned','released','returning'].includes(displayStage(order));
 }
@@ -32,23 +33,45 @@ export function narrowOrders(orders: Order[], scope: typeof blankScope, now=Date
   // Use Tripoli calendar days even on phones configured for another time zone.
   const day = 86400000, shift = 7200000;
   const end = (Math.floor((now+shift)/day)+1)*day-shift;
-  return orders.filter(o => (!scope.active || inProgress(o)) &&
+  const from=scope.from?Date.parse(scope.from+'T00:00:00+02:00'):-Infinity;
+  const to=scope.to?Date.parse(scope.to+'T00:00:00+02:00')+day:Infinity;
+  return orders.filter(o => (!scope.task||taskMatches(o,scope.task,now)) &&
+    (!scope.payment||o.paymentMethod===scope.payment) &&
+    (!scope.from||Date.parse(o.createdAt)>=from) && (!scope.to||Date.parse(o.createdAt)<to) &&
+    (!scope.active || inProgress(o)) &&
     (!scope.carrier || o.darbStatus===scope.carrier) &&
     (!scope.city || o.city===scope.city) &&
     (!scope.agent || (o.agentId || 'none')===scope.agent) &&
     (!scope.source || o.source===scope.source) &&
     (!scope.days || (Date.parse(o.createdAt)>=end-scope.days*day && Date.parse(o.createdAt)<end)));
 }
+export function taskMatches(o:Order,key:string,now=Date.now()){
+ switch(key){
+  case 'packing':return needsPacking(o);
+  case 'sms':return [o.confirmationSms,o.onWaySms,o.postponementSms].some(x=>x==='failed'||x==='unknown');
+  case 'balance':return displayStage(o)==='delivered'&&orderTotal(o)-o.paid>0.0005;
+  case 'due':return ['postponed','delivery_failed'].includes(displayStage(o))&&Boolean(o.followUp?.at)&&Date.parse(o.followUp!.at+'+02:00')<=now;
+  default:return false;
+ }
+}
+
+export function codeList(input:string){
+ const parts=normalize(input).trim().toUpperCase().split(/[\s,،;؛]+/).filter(Boolean).map(s=>s.replace(/^#/,''));
+ return parts.length>1&&parts.every(p=>/^(?:[A-Z]{2}\d{3}|\d{4,14})$/.test(p))?[...new Set(parts)]:[];
+}
+export function rowCodes(o:Order){return [orderNumber(o),o.shipmentReference].filter(Boolean).map(c=>String(c).toUpperCase())}
 function normalize(s:string) {
   return s.toLowerCase().replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)%16))
     .replace(/[أإآ]/g,'ا').replace(/[\u0640\u064B-\u065F\u200e\u200f]/g,'');
 }
 export function filterOrders(orders: readonly Order[], status: 'all' | OrderStatus, query: string): Order[] {
+  const codes=new Set(codeList(query));
   const needle = normalize(query.trim());
   const phone = /^[+()0-9\s-]+$/.test(needle) ? needle.replace(/\D/g,'') : '';
   const terms=needle.split(/\s+/);
   return orders.filter((order) => {
     if (status !== 'all' && displayStage(order) !== status) return false;
+    if (codes.size) return rowCodes(order).some(c=>codes.has(c));
     if (!needle) return true;
     const searchable = [
       orderNumber(order), order.customer, order.phone, localPhone(order.phone), ...(order.additionalPhones || []).flatMap((phone) => [phone, localPhone(phone)]), order.product, order.sku,

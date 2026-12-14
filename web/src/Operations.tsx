@@ -1,31 +1,7 @@
-import { needsPacking } from '../../shared/inventory.mjs';
-import { useState } from 'react';
-import { Boxes, ChevronDown, ArrowLeft, Wallet, MapPin, PackageCheck } from 'lucide-react';
-import { orderNumber, orderTotal, money, type Order } from './api';
 
-export function Packing({orders,open}:{orders:Order[];open:(o:Order)=>void}){
-  const list=orders.filter(needsPacking);
-  if(!list.length)return null;
-  const groups=new Map<string,Order[]>();
-  for(const o of list) {
-    const city=o.city||'بدون مدينة';
-    groups.set(city,[...(groups.get(city)||[]),o]);
-  }
-  const pieces=(rows:Order[])=>rows.reduce((n,o)=>n+(o.items?.length?o.items:[o]).reduce((s,item)=>s+item.quantity,0),0);
-  return <details className="ops-box">
-    <summary><Boxes size={20}/><span>قائمة التجهيز<small>التجهيز والقبول والمعالجة ضمن نتائج البحث</small></span><strong>{pieces(list)} قطعة</strong><ChevronDown size={16}/></summary>
-    <div className="ops-body">{[...groups].sort(([a],[b])=>a.localeCompare(b,'ar')).map(([city,rows])=>{
-      const items=new Map<string,number>();
-      for(const o of rows)for(const item of o.items?.length?o.items:[o]){
-        const label=item.product+(item.sku&&!item.product.includes(item.sku)?' · '+item.sku:'');
-        items.set(label,(items.get(label)||0)+item.quantity);
-      }
-      return <article key={city}><h3><MapPin size={16}/>{city}<small>{rows.length} طلب · {pieces(rows)} قطعة</small></h3>
-        {[...items].map(([label,count])=><div key={label}><span>{label}</span><b>× {count}</b></div>)}
-        <footer>{rows.map(o=><button key={o.id} onClick={()=>open(o)}>{orderNumber(o)} <ArrowLeft size={13}/></button>)}</footer></article>
-    })}</div>
-  </details>;
-}
+import { useState } from 'react';
+import { ChevronDown, ArrowLeft, Wallet, PackageCheck } from 'lucide-react';
+import { orderNumber, orderTotal, money, type Order } from './api';
 
 export function Collections({orders,open}:{orders:Order[];open:(o:Order)=>void}){
   const [group,setGroup]=useState<'due'|'reversed'|'unassigned'>('due');

@@ -1620,3 +1620,28 @@ test('carrier timeline envelope uses types and timestamps, newest first', async(
  const {normalizeCarrierHistory}=await import('../cloudflare/carrier-history.mjs');
  assert.deepEqual(normalizeCarrierHistory({_id:'a',timeline:[{type:'booked',timestamp:'2026-12-01T08:00:00Z'},{type:'released',timestamp:'2026-12-02T08:00:00Z'}]}).map(r=>r.label),['تم الإفراج عنها','تم قبول الطلب']);
 });
+
+test('order desk isolates accounts, checks revisions, ownership and current packing state',async()=>{
+ const {orderDesk}=await import('../cloudflare/order-desk.mjs');
+ await withContext({DB:fakeD1()},async()=>{
+ const actor={id:'team1'},other={id:'team2'};
+ const view={name:'مؤجل',sort:'newest',filter:'postponed',scope:{days:0,city:'طرابلس'},query:'ignore'};
+ const save={operation:'save',revision:'',view};
+ const saved=await orderDesk(actor,save);
+ assert.equal(saved.views[0].query,undefined);
+ assert.equal((await orderDesk(other,{})).views.length,0);
+ await assert.rejects(orderDesk(actor,save));
+ await assert.rejects(orderDesk(actor,{...save,revision:saved.revision}));
+ const mark={operation:'mark',id:'o',version:'today',checked:true,revision:saved.revision};
+ const own=async()=>({data:{id:'o',updatedAt:'today',status:'confirmed'}});
+ await assert.rejects(orderDesk(actor,mark,async()=>{throw Error('denied')}));
+ await assert.rejects(orderDesk(actor,{...mark,version:'old'},own));
+ await assert.rejects(orderDesk(actor,mark,async()=>({data:{id:'o',updatedAt:'today',status:'cancelled'}})));
+ const done=await orderDesk(actor,mark,own);
+ assert.equal(done.marks.o,'today');
+ assert.deepEqual((await orderDesk(other,{})).marks,{});
+ const removed=await orderDesk(actor,{operation:'remove',name:view.name,revision:done.revision});
+ assert.deepEqual(removed.views,[]);
+ assert.equal(removed.marks.o,'today');
+ });
+});

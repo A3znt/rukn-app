@@ -1,0 +1,63 @@
+.order-hub .desk{margin:0 0 6px;color:var(--umber);font-size:14px}
+.desk button,.desk-result button{display:inline-flex;align-items:center;justify-content:center;gap:6px;font:inherit;font-weight:600;cursor:pointer;color:var(--walnut);background:white;border:1px solid var(--rule);border-radius:12px;min-height:40px;padding:6px 11px;transition:background .18s,color .18s}
+.desk button:disabled{opacity:.5;cursor:wait}
+.desk .desk-shortcuts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.desk .desk-shortcuts button{display:grid;gap:7px;padding:12px;justify-content:stretch;text-align:start;font-size:14px;line-height:1.45}
+.desk-shortcuts span,.desk :is(summary,.desk-applied,.desk-error,.pick-buttons,.view-row,form),.desk-sheet :is(.pick-line,.pick-head,.pick-row),.desk-result{display:flex;justify-content:space-between;align-items:center;gap:7px}
+.desk-shortcuts button strong{font:700 21px Arial;color:var(--umber)}
+.desk-shortcuts button svg{color:#89602d}
+.desk-shortcuts button:nth-child(2) svg{color:#ac522e}
+.desk-shortcuts button:nth-child(3) svg{color:var(--leaf)}
+.desk button[aria-pressed=true],.desk form button,.desk .pick-buttons button:last-child{background:var(--walnut);color:white;border-color:var(--walnut)}
+.desk button[aria-pressed=true] :is(svg,strong){color:#ffe2b0}
+.desk .desk-applied,.desk-result,.desk .desk-error{background:#f2e7d6;color:#644328;border-radius:14px;padding:6px 12px;margin:8px 0;line-height:1.6}
+.desk-result{flex-wrap:wrap;font-size:14px}
+.desk-result span{width:100%;overflow-wrap:anywhere}
+.desk .desk-applied button,.desk-result button{padding:0 5px;background:none;border:0;white-space:nowrap}
+.desk details{border:1px solid var(--rule);background:#fff;border-radius:16px;overflow:hidden;margin-top:8px;padding-inline:14px}
+.desk details[open]{padding-bottom:14px}
+.desk summary{cursor:pointer;font-weight:650;min-height:47px;justify-content:flex-start;list-style:none}
+.desk summary::-webkit-details-marker{display:none}
+.desk summary svg{color:var(--gold)}
+.desk summary b,.desk .view-row b{margin-inline-start:auto;color:var(--gold);background:var(--paper);padding:2px 9px;border-radius:9px;font-size:13px;direction:ltr}
+.desk details[open] summary svg:last-child{transform:rotate(180deg)}
+.desk details p,.desk small{color:var(--sub);font-size:13px;line-height:1.65;margin:0 0 10px}
+.desk .view-row{margin-bottom:7px}
+.view-row button:first-child{flex:1;overflow-wrap:anywhere;min-width:0}
+.desk form input,.desk-dates input{min-width:0;border:1px solid #dccdbd;border-radius:12px;min-height:44px;padding:5px 9px;font:inherit;font-size:16px;width:100%;background:#fff}
+.desk form button{flex-shrink:0}
+.desk .desk-error{color:#803818}
+.advanced .order-scope .desk-dates{display:flex;gap:8px;flex-basis:100%;max-width:100%;background:none;padding:0;border:0}
+.desk-dates label{display:grid;gap:4px;flex:1;min-width:0;color:var(--sub)}
+.desk-dates input{display:block;box-sizing:border-box;font-size:14px}
+.pick-desk progress{display:block;width:100%;height:9px;accent-color:var(--leaf)}
+.desk .pick-buttons{justify-content:flex-start;margin:12px 0;flex-wrap:wrap}
+.desk .pick-buttons button:last-child{margin-inline-start:auto}
+.pick-head{font-weight:bold;padding-block:8px}
+.pick-line,.pick-row{padding-block:9px;border-bottom:1px solid var(--rule);overflow-wrap:anywhere}
+.pick-line b{white-space:nowrap}
+.desk-sheet h4{margin:16px 0 0;background:var(--paper);padding:9px 12px;border-radius:10px}
+.pick-row label{display:flex;gap:10px;align-items:center;flex:1;cursor:pointer}
+.pick-row label input{width:21px;height:21px;flex-shrink:0;accent-color:var(--leaf)}
+.pick-row label:has(:checked){color:var(--leaf)}
+.pick-row label small{display:block;margin:0}
+.paper-pick{display:none}
+@media(max-width:600px){
+ .desk .desk-shortcuts{gap:5px}
+ .desk .desk-shortcuts button{padding:10px 5px;font-size:12px;min-width:0;text-align:center;align-content:start}
+ .desk .desk-shortcuts span{justify-content:center;gap:6px}
+ .desk-shortcuts button strong{font-size:18px}
+ .desk .pick-buttons button{font-size:13px;padding-inline:9px}
+}
+@media print{
+ body:has(>.paper-pick)>*:not(.paper-pick){display:none!important}
+ body:has(>.paper-pick){display:block!important;overflow:visible!important;height:auto!important}
+ body>.paper-pick{display:block!important;page:ruknA4;color:#111;background:#fff;font-size:12pt}
+ .paper-pick button{display:none}
+ .paper-pick :is(.pick-head,h4){break-after:avoid}
+ .paper-pick :is(.pick-row,.pick-line){break-inside:avoid}
+ .paper-pick .pick-row label small{display:inline-block;margin-inline-start:12px}
+}
+
+.desk .task-help{display:block;padding:0 4px}
+.pick-desk{scroll-margin-top:80px}

@@ -48,13 +48,14 @@ import StickerLink from './StickerLink';
 import CustomerHistoryPanel from './CustomerHistoryPanel';
 import CancellationReasonEditor from './CancellationReasonEditor';
 import { exportOrdersCsv } from './order-export.mjs';
-import { blankScope, displayStage, type DisplayStage, narrowOrders, dashboardMetrics, filterOrders, sortOrders, weeklyOrderActivity, type OrderSort } from './order-view';
+import { blankScope, codeList, displayStage, type DisplayStage, narrowOrders, dashboardMetrics, filterOrders, sortOrders, weeklyOrderActivity, type OrderSort } from './order-view';
 import { ApiError, api, getActingAsAgent, login, loginAgent, logout, money, orderNumber, orderTotal, session, setActingAsAgent, type Actor, type AgentSummary, type Bootstrap, type NotificationRecord, type Order, type OrderInput, type OrderStatus, type Package, type Settings, type ShippingPulse } from './api';
 import { localPhone } from '../../shared/phone.mjs';
 import './rukn-sand.css';
 import './rukn-rhythm.css';
 import './rukn-workbench.css';
-import { Packing, Collections } from './Operations';
+import OrderDesk,{CodeResults,DeskFilters} from './OrderDesk';
+import { Collections } from './Operations';
 import './atelier.css';
 import {ManagerPanel,Label,PrintOptions} from './Dispatch';
 import {carrierLabel} from './carrier-label.mjs';
@@ -62,6 +63,7 @@ import './dispatch.css';
 import './focus.css';
 import './service-desk.css';
 import './route.css';
+import './order-desk.css';
 
 type View = 'overview' | 'attention' | 'orders' | 'shipping' | 'inventory' | 'wallet' | 'team' | 'settings';
 const navigation = {
@@ -335,7 +337,7 @@ function App() {
   },[authenticated,lastSyncedAt,data.orders]);
   const cities=useMemo(()=>Array.from(new Set(data.orders.map(o=>o.city).filter(Boolean))).sort((a,b)=>a.localeCompare(b,'ar')), [data.orders]);
   const scoped=useMemo(()=>narrowOrders(filterOrders(data.orders,'all',query),scope),[data.orders,query,scope,lastSyncedAt]);
-  useEffect(()=>{setScope(blankScope);setQuery('');setSelectedOrderIds(new Set());setBatchMode(false)},[data.actor.id]);
+  useEffect(()=>{setScope(blankScope);setFilter('all');setQuery('');setSelectedOrderIds(new Set());setBatchMode(false)},[data.actor.id]);
   const visible = useMemo(() => sortOrders(scoped.filter(o=>filter==='all'||displayStage(o)===filter),sort),[scoped,filter,sort]);
   const stageOptions = (Object.keys(stageLabels) as DisplayStage[]).map(key=>({
     key,label:stageLabels[key],count:scoped.filter(o=>displayStage(o)===key).length,
@@ -619,7 +621,8 @@ function App() {
         {lastSyncedAt && view === 'orders' && <>
           <div className="orders-head"><h1>الطلبات <small>{visible.length}</small></h1><button type="button" className="btn primary" onClick={()=>setFormOpen(true)}><Plus size={18}/>طلب جديد</button></div>
           <div className="panel list-panel order-hub">
-            <div className="search"><Search size={18} /><input ref={searchInputRef} type="search" aria-label="بحث في الطلبات" placeholder="ابحث بالاسم أو الرقم أو المدينة…" value={query} onChange={(e) => setQuery(e.target.value)} /></div>
+            <div className="search"><Search size={18} /><input ref={searchInputRef} type="search" aria-label="بحث في الطلبات" placeholder="بحث أو لصق مجموعة أكواد…" onPaste={e=>{const text=e.clipboardData.getData("text");if(codeList(text).length){e.preventDefault();setQuery(text.replace(/\s+/g," ").trim())}}} value={query} onChange={(e) => setQuery(e.target.value)} /></div>
+            <CodeResults query={query} rows={visible} clear={()=>setQuery('')}/>
             <details className="advanced"><summary><SlidersHorizontal size={17}/> أدوات وفرز {Object.values(scope).some(Boolean)&&<b>تصفية نشطة</b>}</summary><div className="list-toolbar">
               {data.actor.role === 'admin' && <button className="btn ghost" onClick={async () => { try { setTrash(await api<Order[]>('trash')); } catch { setToast('تعذر فتح المحذوفات'); } }}>المحذوفات</button>}
               {data.actor.role === 'admin' && <button className="btn ghost" onClick={() => setCustomerHistoryOpen(true)}>سجل الزبائن</button>}
@@ -636,11 +639,12 @@ function App() {
             </div>
             <section className="order-scope" aria-label="تصفية الطلبات">
               <button type="button" aria-pressed={scope.active} onClick={()=>{setScope({...scope,active:!scope.active});setFilter('all')}}>قيد المتابعة</button>
-              <select aria-label="تاريخ تسجيل الطلب" value={scope.days} onChange={e=>setScope({...scope,days:Number(e.target.value)})}><option value={0}>كل الفترات</option><option value={1}>اليوم</option><option value={7}>آخر 7 أيام</option><option value={30}>آخر 30 يومًا</option></select>
+              <select aria-label="تاريخ تسجيل الطلب" value={scope.days} onChange={e=>setScope({...scope,from:"",to:"",days:Number(e.target.value)})}><option value={0}>كل الفترات</option><option value={1}>اليوم</option><option value={7}>آخر 7 أيام</option><option value={30}>آخر 30 يومًا</option></select>
               <select aria-label="حالة درب السبيل" value={scope.carrier} onChange={e=>{setScope({...scope,active:false,carrier:e.target.value});setFilter('all')}}><option value="">حالات درب السبيل</option>{Array.from(new Set(data.orders.map(o=>o.darbStatus).filter(Boolean))).sort().map(k=><option key={k} value={k}>{carrierLabel(k)==='حالة أخرى'?k:carrierLabel(k)} ({data.orders.filter(o=>o.darbStatus===k).length})</option>)}</select>
               <select aria-label="مدينة الطلب" value={scope.city} onChange={e=>setScope({...scope,city:e.target.value})}><option value="">كل المدن</option>{cities.map(city=><option key={city}>{city}</option>)}</select>
               {data.actor.role==='admin' && <select aria-label="المندوبة المسؤولة" value={scope.agent} onChange={e=>setScope({...scope,agent:e.target.value})}><option value="">كل المندوبات</option><option value="none">بدون مندوبة</option>{data.agents.map(a=><option key={a.id} value={a.id}>{a.name}{a.enabled?'':' · مؤرشف'}</option>)}</select>}
               <select aria-label="مصدر الطلب" value={scope.source} onChange={e=>setScope({...scope,source:e.target.value})}><option value="">كل المصادر</option><option value="facebook">فيسبوك</option><option value="instagram">إنستغرام</option></select>
+              <DeskFilters scope={scope} orders={data.orders} change={setScope}/>
               <button type="button" disabled={!hasFilters} onClick={()=>{setScope(blankScope);setQuery('');setFilter('all');setSelectedOrderIds(new Set())}}>مسح الفلاتر</button>
             </section></details>
             <div className="filters stage-picker">
@@ -651,7 +655,8 @@ function App() {
                 {stageOptions.map(({key,label,count})=><option key={key} value={key}>{label} ({count})</option>)}
               </select>}
             </div>
-            <Packing orders={visible} open={setSelected}/>
+            <OrderDesk key={data.actor.id} orders={data.orders} rows={batchMode?batchOrders:visible} batch={batchMode} filtered={hasFilters} view={{scope,sort,filter}} open={setSelected}
+              apply={v=>{setScope(v.scope);setSort(v.sort);setFilter(v.filter);setQuery('');setSelectedOrderIds(new Set());setBatchMode(false)}}/>
             {batchMode && <div className="batch-code-bar"><div><strong>{batchOrders.length} طلبية محددة</strong><small>حدّد من القائمة، أو اختر كل نتائج البحث والتصفية. النسخ والطباعة للنتائج المحددة ضمن الفلاتر الحالية فقط.</small></div><div className="batch-code-actions"><button type="button" className="btn ghost" disabled={!visible.length} onClick={() => toggleAllBatchOrders(visible)}>{visible.length && visible.every((order) => selectedOrderIds.has(order.id)) ? 'إلغاء تحديد النتائج' : `تحديد النتائج (${visible.length})`}</button><button type="button" className="btn ghost" disabled={!batchOrders.length} onClick={() => void copyBatchCodes('rukn')}>نسخ أكواد ركن</button><button type="button" className="btn ghost" disabled={!batchOrders.some((order) => order.shipmentReference)} onClick={() => void copyBatchCodes('darb')}>نسخ أكواد درب السبيل</button></div><PrintOptions orders={batchOrders} size={labelSize} change={setLabelSize}/></div>}
             {visible.length ? <><OrderList orders={visible.slice(0, visibleLimit)} onSelect={setSelected} batchMode={batchMode} selectedIds={selectedOrderIds} onToggle={toggleBatchOrder} />{visible.length > visibleLimit && <div className="load-more"><span>عرض {visibleLimit} من {visible.length} طلب</span><button type="button" className="btn ghost" onClick={() => setVisibleLimit((value) => value + 30)}>عرض المزيد</button></div>}</> : <Empty title={hasFilters ? 'لا توجد طلبات مطابقة' : 'ما فيش طلبات هنا بعد'} description={hasFilters ? 'جرّب تغيير البحث أو حالة الطلب.' : 'أضف أول طلب جديد.'} onClick={hasFilters ? undefined : () => setFormOpen(true)} />}
           </div>

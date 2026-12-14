@@ -1,3 +1,4 @@
+import {orderDesk} from './order-desk.mjs';
 import { trackParcel } from './parcel-trace.mjs';
 import {followUpPatch} from './followup.mjs';
 import { ordersStore } from './runtime.mjs';
@@ -88,6 +89,7 @@ export default async function handler(request) {
       case 'shippingPulse':
         return json({ ok: true, data: { shippingRevision: await carrierRevision(isAdmin?'admin':actor.id), shippingReport: isAdmin ? await syncReport() : null,
           notifications: await listNotifications(actor.id) } });
+      case 'orderDesk': return json({ok:true,data:await orderDesk(actor,input,requireOwnOrder)});
       case 'trackParcel': {
         const { data } = await requireOwnOrder(input.id);
         return json({ok:true,data:await trackParcel(data)});
