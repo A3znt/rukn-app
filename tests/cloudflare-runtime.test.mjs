@@ -68,6 +68,26 @@ test('finance separates delivered and open balances and excludes reversed orders
   assert.deepEqual([commission.earned, commission.paid, commission.due, commission.paidThenReturned], [15, 15, 15, 15]);
 });
 
+test('merchandise reporting excludes fees and isolates postponed and processing orders', () => {
+  const common = { unitPrice: 350, quantity: 1, deliveryFee: 25, paid: 100 };
+  const result = financeSummary([
+    { ...common, status: 'processing', quantity: 2 },
+    { ...common, status: 'postponed', items: [{ unitPrice: 550, quantity: 2 }, { unitPrice: 350, quantity: 1 }] },
+    { ...common, status: 'confirmed' },
+    { ...common, status: 'delivered' },
+    { ...common, status: 'returned' },
+    { ...common, status: 'cancelled' },
+    { ...common, status: 'postponed', deletedAt: '2026-12-15' },
+  ]);
+  assert.deepEqual(result.merchandise, {
+    delivered: 350,
+    undelivered: 2500,
+    processing: { orders: 1, value: 700 },
+    postponed: { orders: 1, value: 1450 },
+  });
+  assert.equal(result.pendingGross, 2575);
+});
+
 test('a corrected shipment is resent under the same order and counted once', async () => {
   const previousFetch = globalThis.fetch;
   const id = 'abababab-abab-4bab-8bab-abababababab';

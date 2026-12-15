@@ -13,6 +13,17 @@ export default function FinanceOverview({ finance, paidThenReturned }: Props) {
       <div><CreditCard size={20} /><span>متبقٍ من الطلبات المسلّمة</span><strong>{money(finance.deliveredOutstanding)}</strong><small>يحتاج مطابقة مع تحصيل درب السبيل</small></div>
       <div><Truck size={20} /><span>طلبات لم تُسلّم بعد</span><strong>{finance.pendingOrders}</strong><small>قيمتها {money(finance.pendingGross)}</small></div>
     </div>
+    {finance.merchandise && <section aria-label="قيمة البضاعة بدون التوصيل">
+      <h3>قيمة البضاعة بدون التوصيل</h3>
+      <div className="finance-grid">
+        <div><small>مسلّمة</small><strong>{money(finance.merchandise.delivered)}</strong></div>
+        <div><small>غير مسلّمة</small><strong>{money(finance.merchandise.undelivered)}</strong></div>
+        <div><small>قيد المعالجة · {finance.merchandise.processing.orders} طلب</small><strong>{money(finance.merchandise.processing.value)}</strong></div>
+        <div><small>مؤجلة · {finance.merchandise.postponed.orders} طلب</small><strong>{money(finance.merchandise.postponed.value)}</strong></div>
+        <div><small>المؤجلة وقيد المعالجة معًا · {finance.merchandise.postponed.orders + finance.merchandise.processing.orders} طلب</small><strong>{money(finance.merchandise.postponed.value + finance.merchandise.processing.value)}</strong></div>
+      </div>
+      <p>المؤجلة وقيد المعالجة جزء من غير المسلّمة. هذه قيمة المنتجات، لا التحصيل الفعلي.</p>
+    </section>}
     <div className="finance-grid">
       <div><small>قيمة الطلبات النشطة</small><strong>{money(finance.activeGross)}</strong></div>
       <div><small>المحصّل المسجل في ركن</small><strong>{money(finance.collected)}</strong></div>
