@@ -68,7 +68,7 @@ test('failed session bootstrap does not show false zero totals and form rejects 
   ]);
   assert.match(view, /!lastSyncedAt && <div className="initial-data-loading"/);
   assert.match(view, /lastSyncedAt && view === 'overview'/);
-  assert.match(view, /!paidValid \|\| paidNumber === order\.paid/);
+  assert.match(await read('web/src/Payments.tsx'), /disabled=\{busy\|\|!valid\}/);
   assert.match(form, /const phoneValid =/);
   assert.match(form, /const quantityValid =/);
   assert.match(form, /const amountValid =/);

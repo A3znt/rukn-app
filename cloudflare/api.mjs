@@ -1,3 +1,4 @@
+import {paymentInput,paymentLog,electronic} from './customer-payment.mjs';
 import {orderDesk} from './order-desk.mjs';
 import { trackParcel } from './parcel-trace.mjs';
 import {followUpPatch} from './followup.mjs';
@@ -168,8 +169,9 @@ export default async function handler(request) {
         const { data, etag } = await requireOwnOrder(input.id);
         if (data.updatedAt !== input.version || data.deletedAt || data.status === 'creating') throw new Error('تغير الطلب. افتح تفاصيله مجددًا.');
         const form = input.order || {};
+        if(form.paid!==undefined&&Number(form.paid)!==Number(data.paid||0))throw Error('سجّل الدفعة من قسم التحصيل في تفاصيل الطلب.');
         if (data.shipmentReference && data.status === 'confirmed' && data.darbStatus === 'pending') {
-          const saved = await editPendingShipment(input.id, form, input.version, isAdmin);
+          const saved = await editPendingShipment(input.id, form, input.version, isAdmin,actorLabel);
           await notifyAdminActivity('edited', saved, 'عُدّل الطلب', actorLabel);
           return json({ ok: true, data: saved });
         }
@@ -183,6 +185,8 @@ export default async function handler(request) {
             patch.contactIds = [];
           }
           if (!isAdmin) patch.paid = data.paid;
+          ensureValidCollection(patch.paid,clean.unitPrice,clean.quantity,deliveryFee,clean.items);
+          Object.assign(patch,paymentLog(data,patch.paid,actorLabel,patch.paymentMethod));
         }
         const saved = await updateOrder(input.id, patch, etag);
         await notifyAdminActivity('edited', saved, 'عُدّل الطلب', actorLabel);
@@ -236,6 +240,18 @@ export default async function handler(request) {
         await signalCarrierChange(saved);
         return json({ok:true,data:saved});
       }
+      case 'addPayment': {
+        requireAdmin();
+        const {data:o,etag}=await requireOwnOrder(input.id);
+        const paid=paymentInput(o,input);
+        ensureValidCollection(paid,o.unitPrice,o.quantity,o.deliveryFee,o.items);
+        const paymentMethod=input.method==='كاش'?'كاش':electronic;
+        const pending=o.shipmentReference&&o.status==='confirmed'&&o.darbStatus==='pending';
+        const saved=pending?await editPendingShipment(input.id,{paid,paymentMethod},input.version,true,actorLabel,true):
+          await updateOrder(input.id,{paid,paymentMethod,...paymentLog(o,paid,actorLabel,paymentMethod),paymentReview:Boolean(o.shipmentReference&&!['returned','cancelled','delivered'].includes(o.status))},etag);
+        await notifyAdminActivity('collection',saved,input.reverse?'عُكست دفعة':'سُجّلت دفعة',actorLabel);
+        return json({ok:true,data:saved});
+      }
       case 'updateOrder': {
         requireAdmin();
         const entry = await requireOwnOrder(input.id);
@@ -244,7 +260,8 @@ export default async function handler(request) {
           const paid = Number(input.paid);
           if (!Number.isFinite(paid) || paid < 0 || paid > 10000000) throw new Error('المبلغ غير صحيح.');
           ensureValidCollection(paid, Number(entry.data.unitPrice || 0), Number(entry.data.quantity || 0), Number(entry.data.deliveryFee || 0), entry.data.items);
-          patch.paid = paid;
+          if(entry.data.shipmentReference)throw Error('استخدم تسجيل دفعة من تفاصيل الطلب.');
+          Object.assign(patch,{paid},paymentLog(entry.data,paid,actorLabel,entry.data.paymentMethod));
         }
         if (input.manualCancellationReason !== undefined) {
           if (!['cancelled', 'returned', 'delivery_failed'].includes(entry.data.status)) throw new Error('سبب الإلغاء أو التعذر يُسجل للطلبات الملغية أو الراجعة فقط.');
@@ -253,7 +270,7 @@ export default async function handler(request) {
           patch.manualCancellationReason = reason;
         }
         if (input.status !== undefined) throw new Error('حالة الشحنة تأتي من درب السبيل. حدّث حالة الشحنة.');
-        const saved = await updateOrder(input.id, patch);
+        const saved = await updateOrder(input.id, patch,entry.etag);
         if (patch.paid !== undefined && Number(entry.data.paid || 0) !== patch.paid) {
           await notifyAdminActivity('collection', saved, 'تحدّث تحصيل الطلب', actorLabel);
         }

@@ -1,3 +1,4 @@
+import {collectionPlan,electronic,paymentLog,transferAccount,transferNotes} from './customer-payment.mjs';
 import { canSettleOrderCommission } from './order-accounting.mjs';
 import { canCorrectShipment } from '../shared/shipment-recovery.mjs';
 import { confirmationFields } from '../shared/confirmation.mjs';
@@ -85,7 +86,7 @@ export function validateOrder(input) {
   if (new Set([result.phone, ...result.additionalPhones]).size !== result.additionalPhones.length + 1) {
     throw new Error('أرقام الهاتف يجب أن تكون مختلفة.');
   }
-  const method = input.paymentMethod ?? 'كاش';
+  const method = input.paymentMethod ?? electronic;
   if (typeof method !== 'string' || !method.trim() || method.trim().length > 50 || /[\r\n]/.test(method)) throw new Error('أدخل اسم طريقة الدفع حتى 50 حرفًا.');
   result.paymentMethod = method.trim();
   result.source = input.source === 'instagram' ? 'instagram' : 'facebook';
@@ -96,7 +97,7 @@ export function validateOrder(input) {
     const quantity = Number(item.quantity);
     const unitPrice = Number(item.unitPrice);
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 10000) throw new Error(`كمية المنتج ${index + 1} غير صحيحة.`);
-    if (!Number.isFinite(unitPrice) || unitPrice < 0 || unitPrice > 10000000) throw new Error(`سعر المنتج ${index + 1} غير صحيح.`);
+    if (!Number.isFinite(unitPrice) || Number(unitPrice.toFixed(2))!==unitPrice || unitPrice < 0 || unitPrice > 10000000) throw new Error(`سعر المنتج ${index + 1} غير صحيح.`);
     return { product: String(item.product || input.product || '').trim().slice(0, 160), quantity, unitPrice,
       warehouseProductId: String(item.warehouseProductId || ''), warehouseVariantId: String(item.warehouseVariantId || '') };
   });
@@ -105,6 +106,7 @@ export function validateOrder(input) {
   result.unitPrice = result.items[0].unitPrice;
   result.deliveryFee = Number(input.deliveryFee || 0);
   result.paid = Number(input.paid || 0);
+  if (Number(result.paid.toFixed(2))!==result.paid) throw Error('أدخل الدفعة حتى منزلتين عشريتين.');
   result.weightKg = input.weightKg === undefined || input.weightKg === '' ? 0 : Number(input.weightKg);
   for (const key of ['deliveryFee', 'paid']) {
     if (!Number.isFinite(result[key]) || result[key] < 0 || result[key] > 10000000) throw new Error('المبلغ غير صحيح.');
@@ -126,11 +128,11 @@ export function orderNumberFromId(id) {
   if (!/^[a-f0-9-]{36}$/.test(String(id || ''))) throw new Error('معرّف الطلب غير صحيح.');
   return (BigInt(`0x${id.replaceAll('-', '')}`) % 1000000000000n).toString().padStart(12, '0');
 }
-export function shipmentNotes(order) {
+export function shipmentNotes(order,account) {
   const enteredBy = String(order.createdByName || 'غير مسجل').trim().slice(0, 80);
   return [`رقم الطلب: ${order.orderNumber || orderNumberFromId(order.id)}`, `أُدخل بواسطة: ${enteredBy}`,
-    `طريقة الدفع: ${order.paymentMethod || 'كاش'}`,
-    ...(order.paid > 0 ? [`محصّل مسبقًا: ${order.paid} د.ل، المتبقي عند التسجيل: ${Number(Math.max(0, productSubtotal(order) + order.deliveryFee - order.paid).toFixed(2))} د.ل`] : []),
+    `طريقة الدفع: ${order.paymentMethod || electronic}`,
+    ...transferNotes(account,order.paid,productSubtotal(order)+Number(order.deliveryFee||0)),
     ...(Number(order.weightKg) > 0 ? [`الوزن التقريبي: ${Number(order.weightKg)} كجم`] : []),
     ...(order.notes ? [`ملاحظات: ${String(order.notes).trim()}`] : [])].join(' | ').slice(0, 500);
 }
@@ -181,6 +183,7 @@ export async function settings() {
 export async function saveSettings(value) {
   const next = { serviceId: String(value.serviceId || '').trim(), autoMessages: value.autoMessages !== false };
   if (next.serviceId && !/^[\w-]{1,100}$/.test(next.serviceId)) throw new Error('باقة التوصيل غير صالحة.');
+  next.transfer=transferAccount(value.transfer===undefined?(await settings()).transfer:value.transfer);
   await ordersStore().setJSON('settings/default', next);
   return next;
 }
@@ -287,7 +290,7 @@ export function shippingFeeFromEstimate(estimate) {
 }
 export function ensureValidCollection(paid, unitPrice, quantity, deliveryFee, items) {
   const subtotal = Array.isArray(items) && items.length ? productSubtotal({ items }) : unitPrice * quantity;
-  if (paid > subtotal + deliveryFee + 0.001) {
+  if (paid > subtotal + deliveryFee + 0.000001) {
     throw new Error('المبلغ المحصّل أكبر من إجمالي الطلب مع التوصيل.');
   }
 }
@@ -309,8 +312,14 @@ export async function quoteOrder(input) {
       isFragile: variant.isFragile, allowInspection: variant.allowInspection, allowTesting: variant.allowTesting };
   }));
   Object.assign(clean, clean.items[0]);
-  const estimate = await darb('POST', '/api/local/shipments/calculate/shipping/', shipmentInput(clean, service));
-  return { clean, service, estimate, deliveryFee: shippingFeeFromEstimate(estimate) };
+  const estimate = await darb('POST', '/api/local/shipments/calculate/shipping/', shipmentInput({...clean,paid:0}, service));
+  const deliveryFee=Number(shippingFeeFromEstimate(estimate).toFixed(2));
+  if(clean.paid>0 && clean.paid<=productSubtotal(clean)+deliveryFee+0.001){
+    const adjusted=await darb('POST','/api/local/shipments/calculate/shipping/',shipmentInput({...clean,deliveryFee},service));
+    if(Math.abs(shippingFeeFromEstimate(adjusted)-deliveryFee)>0.001)throw Error('تغيّر سعر التوصيل بعد الدفعة. راجع السعر قبل المتابعة.');
+    return {clean,service,estimate:adjusted,deliveryFee};
+  }
+  return { clean, service, estimate, deliveryFee };
 }
 export async function warehouseSelection(productId, variantId) {
   if (!/^[a-f0-9]{24}$/.test(productId || '') || !/^[a-f0-9]{24}$/.test(variantId || '')) throw new Error('اختار المنتج والقياس من مخزون درب السبيل.');
@@ -324,12 +333,12 @@ export async function warehouseSelection(productId, variantId) {
 }
 export function shipmentInput(order, service) {
   return {
-    service, paymentBy: 'receiver',
+    service,
     to: { countryCode: 'lby', city: order.city, area: order.area, address: order.address },
-    products: orderItems(order).map((item) => ({ warehouseProduct: item.warehouseProductId, warehouseProductVariant: item.warehouseVariantId,
+    ...collectionPlan(orderItems(order).map((item) => ({ warehouseProduct: item.warehouseProductId, warehouseProductVariant: item.warehouseVariantId,
       sku: item.sku, title: item.product, quantity: item.quantity, amount: item.unitPrice, currency: 'lyd', isChargeable: true,
       widthCM: item.widthCM, heightCM: item.heightCM, lengthCM: item.lengthCM,
-      isFragile: item.isFragile, allowInspection: item.allowInspection, allowTesting: item.allowTesting })),
+      isFragile: item.isFragile, allowInspection: item.allowInspection, allowTesting: item.allowTesting })),order.deliveryFee,order.paid),
   };
 }
 export async function createOrder(input, assignedAgent = null, creator = null) {
@@ -364,7 +373,7 @@ export async function createOrder(input, assignedAgent = null, creator = null) {
   const config = await settings();
   const orderNumber = await allocateOrderCode(creator);
   const now = new Date().toISOString();
-  const initial = { id, orderNumber, ...clean,
+  const initial = { id, orderNumber, ...clean, ...paymentLog({},clean.paid,creator?.name||'المدير',clean.paymentMethod),
     ...(source ? { replacementOfId, replacementOfNumber: source.orderNumber || source.id.slice(0, 8) } : {}),
     createdById: creator?.id || 'admin', createdByName: creator?.name || 'المدير',
     createdByAdminOnBehalf: Boolean(creator?.impersonatedByAdmin),
@@ -398,7 +407,7 @@ async function submitShipment(id, clean, service, estimate, config, { resend = f
     let shipment;
     try {
       const order = (await readOrder(id))?.data;
-      shipment = await darb('POST', '/api/local/shipments/', { ...core, contacts: contactIds, notes: shipmentNotes(order) });
+      shipment = await darb('POST', '/api/local/shipments/', { ...core, contacts: contactIds, notes: shipmentNotes(order,config.transfer) });
     } catch (error) {
       await updateOrder(id, { status: 'attention', shippingError: `قد تكون الشحنة أُنشئت. ${error.message}` });
       return (await readOrder(id)).data;
@@ -709,7 +718,17 @@ export async function linkShipmentReference(id, rawReference, expectedVersion) {
     shipmentId: record._id, darbStatus: 'pending' });
 }
 
-export async function editPendingShipment(id, form, expectedVersion, isAdmin) {
+export async function editPendingShipment(id, form, expectedVersion, isAdmin,by='المدير',paymentOnly=false) {
+  const store=ordersStore(),key='pending-edit/'+id;
+  const lock=await store.getWithMetadata(key);
+  if(lock?.data.until>Date.now())throw Error('يوجد تعديل قيد التنفيذ. انتظر قليلًا.');
+  const result=await store.setJSON(key,{until:Date.now()+120000},lock?{onlyIfMatch:lock.etag}:{onlyIfNew:true});
+  if(!result.modified)throw Error('يوجد تعديل آخر قيد التنفيذ.');
+  const acquired=await store.getWithMetadata(key);
+  try{return await editLocked(id,form,expectedVersion,isAdmin,by,paymentOnly)}
+  finally{if(acquired)await store.setJSON(key,{until:0},{onlyIfMatch:acquired.etag})}
+}
+async function editLocked(id, form, expectedVersion, isAdmin,by,paymentOnly) {
   const entry = await readOrder(id);
   if (!entry || entry.data.deletedAt || entry.data.status !== 'confirmed' || !entry.data.shipmentReference || entry.data.carrierDeletedAt) {
     throw new Error('تعديل الشحنة متاح قبل خروجها للتوصيل فقط.');
@@ -721,7 +740,8 @@ export async function editPendingShipment(id, form, expectedVersion, isAdmin) {
     throw new Error('تعذر تأكيد الشحنة في درب السبيل. لم نحفظ أي تعديل.');
   }
   if (String(record.status).toLowerCase() !== 'pending') throw new Error('درب السبيل يسمح بتعديل الشحنات المعلّقة فقط.');
-  const { clean, service, estimate, deliveryFee } = await quoteOrder({ ...order, ...form });
+  const { clean, service, estimate, deliveryFee } = await quoteOrder({ ...order, ...form,paid:isAdmin?(form.paid??order.paid):order.paid });
+  if(paymentOnly&&Math.abs(deliveryFee-order.deliveryFee)>0.001)throw Error('تغيّر سعر التوصيل. راجع الطلب قبل تسجيل دفعة.');
   const paid = isAdmin ? clean.paid : order.paid;
   ensureValidCollection(paid, clean.unitPrice, clean.quantity, deliveryFee, clean.items);
   const oldPhones = [order.phone, ...(order.additionalPhones || [])];
@@ -741,12 +761,12 @@ export async function editPendingShipment(id, form, expectedVersion, isAdmin) {
   if (!latest || latest.etag !== entry.etag) throw new Error('تغيّر الطلب أثناء المراجعة. افتحه مجددًا.');
   const next = { ...order, ...clean, serviceId: service, deliveryFee, paid };
   const changed = await darb('PATCH', `/api/local/shipments/${record._id}`, {
-    ...shipmentInput(next, service), contacts: contactIds, notes: shipmentNotes(next),
+    ...shipmentInput(next, service), contacts: contactIds, notes: shipmentNotes(next,(await settings()).transfer),
   });
   if (changed?.reference && String(changed.reference) !== String(record.reference)) {
     throw new Error('استجابة درب السبيل لم تطابق رقم الشحنة. راجعها قبل إعادة المحاولة.');
   }
-  return updateOrder(id, { ...clean, serviceId: service, deliveryFee, paid, shippingPrice: estimate, contactId: contactIds[0], contactIds,
+  return updateOrder(id, { ...clean,...paymentLog(order,paid,by,clean.paymentMethod),paymentReview:false, serviceId: service, deliveryFee, paid, shippingPrice: estimate, contactId: contactIds[0], contactIds,
     shipmentId: record._id, shipmentReference: String(record.reference),
     ...(String(record.reference) !== order.shipmentReference ? { previousShipmentReference: order.shipmentReference } : {}),
     darbStatus: 'pending' }, entry.etag);

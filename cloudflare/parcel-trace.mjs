@@ -29,6 +29,10 @@ export function parcelTrace(order, payload) {
   const marker=Number.isFinite(lat)&&Number.isFinite(long)&&Math.abs(lat)<=90&&Math.abs(long)<=180&&(lat||long)
     ? {lat,lng:long,at:new Date(point.timestamp).toISOString(),label:normalizeCarrierHistory([point])[0]?.label||'آخر نقطة مسجّلة'}:null;
   return {
+    paymentBy:['receiver','sender','sales'].includes(record.paymentBy)?record.paymentBy:'',
+    cardEnabled:record.allowCardPayment===true,
+    productCharge:Array.isArray(record.products)&&record.products.length&&record.products.every(i=>typeof i.isChargeable==='boolean'&&Number.isFinite(i.amount)&&Number.isInteger(i.quantity))
+      ? Number(record.products.reduce((sum,i)=>sum+(i.isChargeable?i.amount*i.quantity:0),0).toFixed(2)):null,
     status:text(record.status),office:office||text(branch?.handlerAccount?.name),
     officeCurrent:Boolean(office), marker, rows,
     handler:handler?._id && (name || phone) ? {name,role,phone:isCustomer||phone===number(record.handlerAccount?.phone)?'':phone}:null

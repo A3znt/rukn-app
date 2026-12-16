@@ -864,6 +864,17 @@ test('pending edits reach Darb before local save; absent shipments are archived 
       assert.match(patch.body.notes, /اتصل قبل الوصول/);
       assert.match(patch.body.notes, /الوزن التقريبي: 1\.25 كجم/);
       assert.deepEqual(patch.body.contacts, ['old-contact', 'new-extra-contact']);
+      const deposit=await editPendingShipment(id,{paid:30},saved.updatedAt,true,'المدير',true);
+      assert.equal(deposit.paid,30);
+      assert.equal(deposit.paymentHistory[0].amount,30);
+      const part=calls.findLast(c=>c.method==='PATCH').body;
+      assert.equal(part.products.reduce((s,p)=>s+p.quantity*p.amount,0),45);
+      assert.equal(part.paymentBy,'receiver');
+      const full=await editPendingShipment(id,{paid:87},deposit.updatedAt,true,'المدير',true);
+      assert.equal(full.paymentHistory[1].amount,57);
+      const last=calls.findLast(c=>c.method==='PATCH').body;
+      assert.equal(last.paymentBy,'sender');
+      assert.ok(last.products.every(p=>!p.isChargeable&&p.amount===0));
       missing = true;
       await assert.rejects(removeOrder(id), /بيانات مختلفة/);
       assert.equal((await store.get(`orders/${id}`)).deletedAt, undefined);

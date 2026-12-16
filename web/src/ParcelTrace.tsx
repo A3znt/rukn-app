@@ -1,11 +1,12 @@
 import {useEffect,useState} from 'react';
 import {MapPin,Phone,Truck,RefreshCw,ChevronDown,Navigation,Building2} from 'lucide-react';
-import {api,type Order} from './api';
+import {api,money,orderTotal,type Order} from './api';
 import CopyButton from './CopyButton';
 import {CarrierHistory} from './CarrierDesk';
 import {carrierLabel} from './carrier-label.mjs';
 
 type Trace={
+ paymentBy:string;cardEnabled:boolean;productCharge:number|null;
  status:string;office:string;officeCurrent:boolean;
  marker:{lat:number;lng:number;label:string;at:string}|null;
  handler:{name:string;role:string;phone:string}|null;
@@ -35,6 +36,8 @@ export default function ParcelTrace({order}:{order:Order}){
   return ()=>{disposed=true;clearInterval(timer)};
  },[enabled,order.id,order.shipmentReference,order.darbStatus,revision]);
  if(!enabled)return <CarrierHistory order={order}/>;
+ const expected=Math.round(Math.max(0,orderTotal(order)-order.paid)*100)/100;
+ const billed=data&&data.productCharge!=null&&['sender','receiver'].includes(data.paymentBy)?data.productCharge+(data.paymentBy==='receiver'?order.deliveryFee:0):null;
  const handler=data?.handler,marker=data?.marker;
  const done=['completed','delivered','returned','released','cancelled','canceled'].includes(data?.status||'');
  return <section className="trace" aria-label="تتبّع الشحنة" aria-busy={busy}>
@@ -43,6 +46,12 @@ export default function ParcelTrace({order}:{order:Order}){
   {failed&&<p role="alert">تعذّر جلب موقع الشحنة ورقم المسؤول. جرّب التحديث.</p>}
   {data&&<>
    <div className="trace-route"><div><span>حالة الشحنة</span><strong>{carrierLabel(data.status)}</strong></div><div><span><MapPin size={13}/> الوجهة</span><strong>{order.city}</strong></div></div>
+   {!done&&<div className="trace-payment">
+    <span>الدفع الإلكتروني لدى الناقل · {data.cardEnabled?'مفعّل':'غير مؤكّد'}</span>
+    {billed!==null&&<strong>المطلوب حسب إعدادات الشحنة · {money(billed)}</strong>}
+    {data.paymentBy==='sender'&&<small>التوصيل على حساب المتجر لدى الناقل</small>}
+    {billed!==null&&Math.abs(expected-billed)>0.005&&<b role="alert">المبلغ يختلف عن ركن. تواصل مع المندوب قبل التحصيل.</b>}
+   </div>}
    <div className="trace-office"><Building2 size={17}/><div><span>{data.officeCurrent&&!done?'الفرع المسؤول':'آخر فرع مسجّل'}</span><strong>{data.office||'غير متوفر'}</strong></div></div>
    {marker&&<a className="trace-map" target="_blank" rel="noopener noreferrer" href={'https://www.google.com/maps/search/?api=1&query='+marker.lat+','+marker.lng}><Navigation size={16}/>{marker.label==='تم التسليم'?'موقع التسليم':'عرض نقطة الحركة'} على الخريطة · {stamp(marker.at)}</a>}
    <div className="trace-agent">{handler?<><div><span>{done?'آخر مسؤول عن الشحنة':handler.role}</span><strong>{handler.name||handler.role}</strong></div>

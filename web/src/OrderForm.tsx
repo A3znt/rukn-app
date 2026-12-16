@@ -1,3 +1,4 @@
+import {TransferCard,electronic} from './Payments';
 import QuickEntry from './QuickEntry';
 import { digits, loadDraft, saveDraft } from './intake';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -17,7 +18,7 @@ const cachedCatalog = () => catalogCache && catalogCache.expiresAt > Date.now() 
 
 export default function OrderForm({ history=[], initial, replacement, replacementOfNumber, carrierEdit = false, onClose, onCreate, busy, defaultServiceId, agents, actor }: Props) {
   const [blank] = useState<OrderInput>(() => {
-    const base: OrderInput = initial ?? replacement ?? { id: crypto.randomUUID(), source: 'facebook', customer: '', phone: '', additionalPhones: [], city: '', area: '', address: '', product: '', warehouseProductId: '', warehouseVariantId: '', quantity: 1, unitPrice: 0, deliveryFee: 0, paid: 0, weightKg: 0, notes: '', serviceId: defaultServiceId };
+    const base: OrderInput = initial ?? replacement ?? { id: crypto.randomUUID(), source: 'facebook', customer: '', phone: '', additionalPhones: [], city: '', area: '', address: '', product: '', warehouseProductId: '', warehouseVariantId: '', quantity: 1, unitPrice: 0, deliveryFee: 0, paymentMethod:electronic, paid: 0, weightKg: 0, notes: '', serviceId: defaultServiceId };
     return { ...base, phone: localPhone(base.phone), additionalPhones: base.additionalPhones?.map(localPhone), items: base.items?.length ? base.items : [{ product: base.product, quantity: base.quantity,
       unitPrice: base.unitPrice, warehouseProductId: base.warehouseProductId, warehouseVariantId: base.warehouseVariantId }] };
   });
@@ -65,8 +66,8 @@ export default function OrderForm({ history=[], initial, replacement, replacemen
   const [areaQuery, setAreaQuery] = useState('');
   const [quoteAttempt, setQuoteAttempt] = useState(0);
   const set = <K extends keyof OrderInput>(key: K, value: OrderInput[K]) => setForm((old) => ({ ...old, [key]: value }));
-  const [customMethod, setCustomMethod] = useState(Boolean(form.paymentMethod && !['كاش', 'حوالة'].includes(form.paymentMethod)));
-  const method = form.paymentMethod ?? 'كاش';
+  const [customMethod, setCustomMethod] = useState(Boolean(form.paymentMethod && ![electronic,'كاش', 'حوالة'].includes(form.paymentMethod)));
+  const method = form.paymentMethod ?? electronic;
   const items = form.items || [];
   const warnings = initial ? [] : stockWarnings(items, stock || []);
   const unmetStock = warnings.filter((row) => row.shortage === null || row.shortage > 0);
@@ -145,7 +146,7 @@ export default function OrderForm({ history=[], initial, replacement, replacemen
     new Set([normalizedPhone.replace(/^0/, '218'), ...normalizedExtras]).size === extraPhones.length + 1;
   const weightValid = Number.isFinite(form.weightKg ?? 0) && (form.weightKg ?? 0) >= 0 && (form.weightKg ?? 0) <= 1000 && Number((form.weightKg ?? 0).toFixed(2)) === (form.weightKg ?? 0);
   const amountValid = [form.paid, ...items.map((item) => item.unitPrice)].every((number) =>
-    Number.isFinite(number) && number >= 0 && number <= 10000000);
+    Number.isFinite(number) && Number(number.toFixed(2))===number && number >= 0 && number <= 10000000);
   const quantityValid = items.length > 0 && items.length <= 8 && items.every((item) => Number.isInteger(item.quantity) && item.quantity >= 1 && item.quantity <= 10000);
   const serviceAvailable = packages.some((item) => item._id === form.serviceId && !item.attributes?.includes('deposit'));
   const ready = Boolean(method.trim() && form.customer.trim().length >= 2 && phoneValid && extraPhonesValid && weightValid && form.city && form.area && selectedLocation?.areas.includes(form.area) && form.address.trim() && (!drafting || !form.agentId || agents.some(a=>a.enabled&&a.id===form.agentId)) &&
@@ -203,6 +204,7 @@ export default function OrderForm({ history=[], initial, replacement, replacemen
     });
   }
   const total = orderTotal({ ...form, deliveryFee: currentQuote?.deliveryFee || 0 });
+  const noteAmount=Number(digits(form.notes||'').match(/(?:تم دفع|دفع الزبون|مدفوع|عربون)\s*(?:مبلغ)?[ :،-]*(\d{1,8}(?:[٫.]\d{1,2})?)(?![\d٫.])/)?.[1]?.replace('٫','.'));
   const collectionValid = !currentQuote || form.paid <= total + 0.001;
   return <div className="drawer-layer"><button className="drawer-scrim" aria-label="إغلاق" onClick={onClose} /><section className="drawer form-drawer" role="dialog" aria-modal="true" aria-label={initial ? 'تعديل الطلب' : 'إنشاء طلب جديد'}>
     <div className="drawer-head"><div><span className="overline">{initial ? 'تعديل طلب · درب السبيل' : 'طلب جديد · درب السبيل'}</span><h2>{initial ? 'تعديل الطلب' : replacement ? 'تجهيز طلبية بديلة' : 'إنشاء شحنة'}</h2></div><button ref={closeButtonRef} className="icon-button" onClick={onClose} aria-label="إغلاق"><X size={21} /></button></div>
@@ -253,13 +255,14 @@ export default function OrderForm({ history=[], initial, replacement, replacemen
       <div className="form-section-title"><span>04</span><div><strong>الحسابات والتوصيل</strong><small>راجع طريقة التوصيل والمبلغ قبل التأكيد</small></div></div>
       <label className="field">طريقة التوصيل<select value={form.serviceId || ''} disabled={loading} onChange={(e) => set('serviceId', e.target.value)}><option value="">اختر الخدمة</option>{packages.filter((item) => !item.attributes?.includes('deposit')).map((item) => <option key={item._id} value={item._id}>{item.title || item.name || item._id}</option>)}</select></label>
       {!loading && form.serviceId && !serviceAvailable && <p className="field-hint-error" role="alert">خدمة التوصيل المحفوظة لم تعد متاحة؛ اختر خدمة أخرى من درب السبيل.</p>}
-      <div className="payment-method-card"><label className="field">طريقة الدفع<select value={customMethod ? 'other' : method} onChange={e => { const other = e.target.value === 'other'; setCustomMethod(other); set('paymentMethod', other ? '' : e.target.value); }}><option>كاش</option><option>حوالة</option><option value="other">طريقة أخرى</option></select></label>
+      <div className="payment-method-card"><label className="field">طريقة الدفع<select value={customMethod ? 'other' : method} onChange={e => { const other = e.target.value === 'other'; setCustomMethod(other); set('paymentMethod', other ? '' : e.target.value); }}><option>{electronic}</option><option>كاش</option><option>حوالة</option><option value="other">طريقة أخرى</option></select></label>
         {customMethod && <label className="field">اسم طريقة الدفع<input maxLength={50} value={method} onChange={e => set('paymentMethod', e.target.value)} placeholder="مثلاً محفظة إلكترونية" /></label>}<small>تُحسب عمولة المندوبة في حسابها بعد تسليم الطلب، ولا تُضاف إلى سعر المنتجات.</small></div>
-      <label className="field">المحصّل من الزبون<input type="number" min="0" max={currentQuote ? total : 10000000} step="0.01" value={form.paid} disabled={Boolean(replacement)} aria-invalid={!collectionValid} onChange={(e) => set('paid', Number(e.target.value || 0))} /></label>
-      {currentQuote && !replacement && <div className="source-picker"><button type="button" onClick={() => set('paid', 0)}>لم يدفع بعد</button><button type="button" onClick={() => set('paid', Number(total.toFixed(2)))}>دفع كامل المبلغ</button></div>}
-      <label className="field">ملاحظات للمندوب وسائق الشحن<textarea value={form.notes} maxLength={500} rows={3} onChange={(e) => set('notes', e.target.value)} placeholder="مثال: اتصل قبل الوصول، والقطعة قابلة للمعاينة" /><small className="field-hint">تظهر في ملاحظات شحنة درب السبيل.</small></label>
+      <label className="field">إجمالي المدفوع مسبقًا<input type="number" min="0" max={currentQuote ? total : 10000000} step="0.01" value={form.paid} disabled={Boolean(replacement||initial)} aria-invalid={!collectionValid} onChange={(e) => set('paid', Number(e.target.value || 0))} /></label>
+      {currentQuote && !replacement && !initial && <div className="source-picker"><button type="button" onClick={() => set('paid', 0)}>لم يدفع بعد</button><button type="button" onClick={() => set('paid', Number(total.toFixed(2)))}>دفع كامل المبلغ</button></div>}
+      {initial&&<small>لتسجيل دفعة جديدة افتح التحصيل من تفاصيل الطلب.</small>}<TransferCard due={currentQuote?Math.max(0,total-form.paid):undefined}/><label className="field">ملاحظات للمندوب وسائق الشحن<textarea value={form.notes} maxLength={500} rows={3} onChange={(e) => set('notes', e.target.value)} placeholder="مثال: اتصل قبل الوصول، والقطعة قابلة للمعاينة" /><small className="field-hint">تظهر في ملاحظات شحنة درب السبيل.</small></label>
+      {!initial&&!replacement&&noteAmount>0&&!form.paid&&<div className="payment-method-card"><strong>ذكرت دفعة في الملاحظات. هل استلمتها؟</strong><button className="btn ghost" type="button" onClick={()=>set('paid',noteAmount)}>تسجيل {money(noteAmount)} كدفعة</button><small>لا تُخصم الملاحظات وحدها من مبلغ التحصيل.</small></div>}
       {(!quantityValid || !amountValid) && <p className="field-hint-error" role="alert">تحقّق من الكمية والمبالغ: الكمية عدد صحيح موجب، والمبالغ لا تقل عن صفر.</p>}
-      {currentQuote && collectionValid && <div className="payment-method-card" aria-live="polite"><strong>المتبقي على الزبون</strong><span>{money(Math.max(0,total - form.paid))}</span>{form.paid > 0 && <small>يصل المتبقي للسائق في الملاحظات. مبلغ التحصيل الآلي لدى درب السبيل يشمل كامل الطلب، فنسّق مع السائق قبل التحصيل.</small>}</div>}
+      {currentQuote && collectionValid && <div className="payment-method-card" aria-live="polite"><strong>المتبقي على الزبون</strong><span>{money(Math.max(0,total - form.paid))}</span>{form.paid > 0 && <small>يُخصم المدفوع من قيمة التحصيل. عند السداد الكامل يتحمّل المتجر رسوم التوصيل لدى الناقل.</small>}</div>}
       {!collectionValid && <p className="field-hint-error" role="alert">المبلغ المحصّل أكبر من إجمالي الطلب مع التوصيل.</p>}
       <div className={`quote-card ${currentQuote ? 'ready' : ''}`}><div><Truck size={19} /><span>سعر التوصيل من درب السبيل</span></div><strong>{currentQuote ? money(currentQuote.deliveryFee) : quoting ? 'جاري الحساب…' : 'أكمل البيانات'}</strong>{currentQuote?.components.map((item, index) => <div className="quote-part" key={index}><span>{item.label}</span><b>{money(item.amount)}</b></div>)}{currentQuote && <small><Check size={14} /> تم حساب السعر حسب المنتج والعنوان والخدمة</small>}{quoteError && <><p className="form-error"><CircleAlert size={16} />{quoteError}</p><button className="btn ghost" onClick={() => setQuoteAttempt((n) => n + 1)}><RefreshCw size={16} /> إعادة حساب السعر</button></>}</div>
       <div className="order-total-preview"><span>إجمالي الطلب مع التوصيل</span><strong>{currentQuote ? money(total) : '—'}</strong></div>

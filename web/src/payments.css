@@ -1,0 +1,18 @@
+.payments h3,.bank-editor h3,.transfer-card summary,.transfer-card>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pay-totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;text-align:center;margin:12px 0}
+.pay-totals span{border-radius:12px;background:#f7f2ec;color:#6a5542;padding:12px 2px;font-size:13px}
+.pay-totals b{display:block;font-size:15px;overflow-wrap:anywhere;color:#332721}
+.pay-totals span:last-child{background:#e7f3eb;color:#254936}
+.payments p[role=alert]{color:#973f21;background:#fff0e4;padding:12px;border-radius:10px}
+.transfer-card,.payment-history,.bank-editor{border-block:1px solid #eadfd0;margin:14px 0;padding:12px 0}
+.transfer-card summary,.payment-history summary{cursor:pointer;font-weight:600}
+.transfer-card p{white-space:pre-line;overflow-wrap:anywhere;line-height:1.9}
+.transfer-card small,.pay-entry small,.bank-editor p{display:block;font-size:14px;line-height:1.65;color:#715640;margin:6px 0}
+.pay-entry,.bank-editor{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.pay-entry>:not(label),.bank-editor>:not(label),.bank-editor label:last-child{grid-column:1/-1}
+.pay-entry label,.bank-editor label{display:grid;gap:6px;font-size:14px;font-weight:600}
+.pay-entry input,.pay-entry select,.bank-editor input{min-width:0;width:100%;min-height:46px;background:#fff;border:1px solid #decfbd;border-radius:12px;font:inherit;padding:6px}
+.pay-mode{min-height:42px;border:0;border-radius:10px;font:inherit;color:#714b28;background:#f6eddf;cursor:pointer}
+.payment-history p{font-size:14px;border-bottom:1px solid #efe5da;line-height:1.65;padding-block:8px}
+
+.trace-payment{margin:12px 16px;display:grid;gap:4px;font-size:14px}.trace-payment b{color:#9f421f}.trace-payment span,.trace-payment small{color:#6b594b}
