@@ -1,0 +1,79 @@
+.pc-head,.pc-cell,.pc-balance,.app-shell .stage-picker .pc-stage{display:none}
+.daily-overview{display:contents}
+@media screen and (min-width:1025px){
+ .app-shell .sidebar{width:232px;min-width:232px;background:#fffcf7}
+ .app-shell .side-nav .nav-group button{justify-content:flex-start;gap:12px;height:44px;font-size:15px}
+ .app-shell .side-nav .nav-group button .nav-glyph{background:none;width:24px;flex:0 0 24px}
+ .app-shell .side-nav .nav-label{text-align:right;flex:1}
+ .app-shell .side-nav button.active{box-shadow:inset -4px 0 #c49c60}
+ .app-shell .topbar .top-wordmark{display:none}
+ .app-shell .content{max-width:1680px;padding:24px clamp(18px,2vw,36px)}
+ .app-shell .daily-overview{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px}
+ .app-shell .daily-overview .hero{grid-area:1/1;margin:0;min-height:215px;padding:24px;background:radial-gradient(ellipse at left bottom,#765437,transparent 70%),#34251f}
+ .app-shell .daily-overview .week-card{grid-area:1/2;margin:0;min-width:0;padding:18px}
+ .app-shell .daily-overview .week-bars svg{height:74px}
+ .app-shell .daily-overview .status-shortcuts,.app-shell .daily-overview .desk-link{grid-column:1/-1;margin:0}
+ .app-shell .daily-overview .status-shortcut{padding:16px;min-height:70px}
+ .app-shell .sidebar-tip{display:none}
+}
+@media screen and (min-width:761px){
+ .app-shell .order-hub{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px 16px;align-items:center}
+ .app-shell .order-hub>*{grid-column:1/-1;min-width:0;margin:0}
+ .app-shell .order-hub>.search{grid-column:1;grid-row:1;min-height:46px}
+ .app-shell .order-hub>.advanced:not([open]){grid-column:2;grid-row:1}
+ .app-shell .order-hub>.advanced:not([open]) summary{padding:10px 18px;background:#fff;border:1px solid var(--rule);border-radius:12px;gap:12px}
+ .app-shell .order-hub .filters.stage-picker{display:flex;gap:8px;flex-wrap:wrap;padding:0}
+ .app-shell .stage-picker .pc-stage{display:inline-flex}
+ .app-shell .stage-picker select{margin-inline-start:auto}
+ .app-shell .order-hub .desk{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+ .app-shell .order-hub .desk>*{margin:0;grid-column:1/-1}
+ .app-shell .order-hub .desk details:not([open]){grid-column:auto}
+ .app-shell .order-hub .desk-shortcuts button{display:flex;align-items:center;gap:8px;min-height:42px;padding:8px 14px}
+ .app-shell .desk-shortcuts button b{margin-inline-start:auto}
+ .app-shell .main .order-hub .order-list,.app-shell .main .order-list{container-type:inline-size;display:block;padding:0;background:white;border:1px solid var(--rule);border-radius:16px;box-shadow:0 4px 16px #49372206}
+}
+@container (min-width:540px){
+ .app-shell .main .order-list .table-head,.app-shell .main .order-list .order-row :is(.order-id-line,.order-meta,.order-location,.date-cell,.row-chevron,.customer-avatar),.app-shell .main .order-row .row-tracking~.row-tracking{display:none!important}
+ .app-shell .main .order-list :is(.pc-head,.order-row){
+  display:grid;grid-template-columns:1.02fr 1.23fr 1.25fr 1.52fr 1fr 1.06fr 78px;gap:clamp(6px,1cqw,16px);
+  align-items:center;padding:13px 18px;border:0;border-radius:0;margin:0;box-shadow:none;min-height:0;text-align:right;
+ }
+ .app-shell .main .order-list .pc-head{background:#f1e9de;color:#67503c;font-size:13px;font-weight:600;border-radius:15px 15px 0 0}
+ .app-shell .main .order-list .order-row{border-top:1px solid #efeae4;transition:background .15s}
+ .app-shell .main .order-list .order-row:last-child{border-radius:0 0 15px 15px}
+ .app-shell .main .order-list .order-row:is(:hover,:focus-within,.batch-selected){background:#fff8ed;box-shadow:inset -3px 0 #b68e58;transform:none}
+ .app-shell .main .order-list .order-row>:is(.pc-cell,.order-customer,.money-cell,.status,.row-message,.row-placeholder){grid-area:auto;min-width:0;justify-self:stretch;text-align:right;order:0}
+ .app-shell .main .order-list .order-row>:is(.row-message,.row-placeholder){order:5}
+ .app-shell .main .order-list .order-row>.status{justify-self:start;padding:6px 9px;font-size:12px;white-space:normal}
+ .app-shell .main .order-list .order-row :is(.pc-cell,.order-customer>span:last-child,.money-cell){display:grid;gap:3px;min-width:0;line-height:1.55;font-size:15px}
+ .app-shell .main .order-row .pc-id b{color:#8b5e30;letter-spacing:.04em}
+ .app-shell .main .order-row :is(.pc-cell b,.order-customer strong,.pc-cell small,.row-tracking small){overflow:hidden;white-space:nowrap;text-overflow:ellipsis;display:block;font-size:14px}
+ .app-shell .main .order-list .order-row :is(.pc-cell small,.pc-balance,.row-tracking small b){display:block;font-size:12px;font-weight:500;color:#796858;font-variant-numeric:tabular-nums}
+ .app-shell .main .order-list .batch-select-row .pc-id{padding-inline-start:24px}
+ .app-shell .main .order-list .order-row .row-tracking small b{text-align:right}
+}
+
+@container (min-width:540px) and (max-width:940px){
+ .app-shell .main .order-list :is(.pc-head,.order-row){padding-inline:10px;grid-template-columns:1fr 1.1fr 1.08fr 1.15fr .95fr 1fr 75px}
+ .app-shell .main .order-list .order-row .status{padding:5px;font-size:11px}
+ .app-shell .main .order-list .order-row .money-cell{font-size:13px}
+}
+@media screen and (min-width:761px){
+ .app-shell .main .order-list .pc-head{position:sticky;top:68px;z-index:4}
+ .app-shell .main .order-list .order-row .row-message button{min-height:34px}
+ .app-shell .main .order-list .order-row .row-message button:hover{background:#f3e2c7}
+ .app-shell .order-hub .stage-picker button small{vertical-align:middle;line-height:1.2}
+ .app-shell .order-hub .stage-picker button{align-items:center;gap:6px}
+}
+
+@container (min-width:540px) and (max-width:739px){
+ .app-shell .main .order-list :is(.pc-head,.order-row){grid-template-columns:1fr 1.18fr 1fr 1fr 1fr 74px;gap:6px;padding-inline:8px}
+ .app-shell .main .order-list .pc-head .pc-product,.app-shell .main .order-list .order-row .pc-cell.pc-product{display:none!important}
+ .app-shell .main .order-list .pc-head{font-size:12px}
+}
+.pc-head button{border:0;background:transparent;color:inherit;display:flex;align-items:center;gap:3px;font:inherit;text-align:right;padding:0}
+.pc-head button[aria-pressed=true],.pc-head button:hover{color:#84490b;text-decoration:underline;text-underline-offset:5px}
+.pc-head button svg{flex:none}
+@media screen and (min-width:761px) and (max-width:1024px){
+ .app-shell .order-hub .desk-shortcuts{grid-template-columns:repeat(2,1fr)}
+}

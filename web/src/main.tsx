@@ -9,7 +9,7 @@ import {stageNames} from '../../shared/shipment-stage.mjs';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
-  ArrowDownLeft, ArrowLeft, ArrowUpLeft, Bell, Box, Check, CheckCheck, ChevronLeft,
+  ArrowDown, ArrowUp, ArrowUpDown, ArrowDownLeft, ArrowLeft, ArrowUpLeft, Bell, Box, Check, CheckCheck, ChevronLeft,
   SlidersHorizontal, CircleAlert, ClipboardList, Clock3, CreditCard, Download, House, ListTodo,
   LockKeyhole, LogOut, MapPin, Menu, MessageCircle, PackageCheck, Phone, Plus, RefreshCw, Search, Warehouse,
   Send, Settings2, ShieldCheck, Truck, Users, Wallet, X,
@@ -66,6 +66,7 @@ import './focus.css';
 import './service-desk.css';
 import './route.css';
 import './order-desk.css';
+import './desktop.css';
 
 type View = 'overview' | 'attention' | 'orders' | 'shipping' | 'inventory' | 'wallet' | 'team' | 'settings';
 const navigation = {
@@ -582,7 +583,7 @@ function App() {
         {syncError && <div className="sync-warning" role="alert"><CircleAlert size={19} /><span>تعذر تحديث البيانات: {syncError}. {lastSyncedAt ? 'قد تكون الأرقام قديمة.' : 'لم يتم تحميل الطلبات بعد.'}</span><button type="button" disabled={refreshing} onClick={() => void refresh().catch(() => {})}>إعادة المحاولة</button></div>}
         {!lastSyncedAt && <div className="initial-data-loading" role="status">{refreshing ? <div className="spinner" /> : <CircleAlert size={20} />}<span>{refreshing ? 'جاري جلب الطلبات والبيانات من الخادم…' : 'لا يمكن عرض أرقام الطلبات حتى ينجح التحديث. اضغط إعادة المحاولة أعلاه.'}</span></div>}
         {lastSyncedAt && view === 'overview' && <>
-          <section className="hero" aria-label="ملخص مساحة العمل">
+          <div className="daily-overview"><section className="hero" aria-label="ملخص مساحة العمل">
             <div className="hero-copy"><div className="work-date"><Clock3 size={14}/>{today}</div>
               <div className="eyebrow"><span className="pulse-dot" /> مساحة عمل ركن <span className="hero-date">{today}</span></div>
               <h1>أهلًا، {data.actor.name}</h1>
@@ -602,7 +603,7 @@ function App() {
               </button>)}
           </div>
           <button type="button" className="desk-link" onClick={()=>navigate('attention')}><ListTodo size={19}/> تحتاج إجراء · {actionQueue.length}<ArrowLeft size={17}/></button>
-          <ActivityChart days={weeklyActivity} />
+          <ActivityChart days={weeklyActivity} /></div>
           {data.actor.role === 'admin' && <ReviewDesk data={data} open={setSelected} team={()=>navigate('team')} />}
 
           {!data.shippingReport && smsCreditFailures > 0 && <div className="notice sms-credit-warning" role="alert"><CircleAlert size={20} /><span><strong>تعذّر إرسال رسائل {smsCreditFailures} طلب.</strong> رِسالة أبلغت أن الرصيد لم يكفِ وقت الإرسال. {data.actor.role === 'admin' ? 'اشحن الرصيد ثم افتح الطلبات لإعادة إرسال الرسائل الفاشلة.' : 'أبلغ المدير بشحن الرصيد، وبعدها افتح طلبك لإعادة الإرسال.'}</span>{data.actor.role === 'admin' && <a href="https://dashboard.resala.ly/" target="_blank" rel="noopener noreferrer">فتح رِسالة <ArrowUpLeft size={16} /></a>}</div>}
@@ -628,7 +629,7 @@ function App() {
         {lastSyncedAt && view === 'orders' && <>
           <div className="orders-head"><h1>الطلبات <small>{visible.length}</small></h1><button type="button" className="btn primary" onClick={()=>setFormOpen(true)}><Plus size={18}/>طلب جديد</button></div>
           <div className="panel list-panel order-hub">
-            <div className="search"><Search size={18} /><input ref={searchInputRef} type="search" aria-label="بحث في الطلبات" placeholder="بحث أو لصق مجموعة أكواد…" onPaste={e=>{const text=e.clipboardData.getData("text");if(codeList(text).length){e.preventDefault();setQuery(text.replace(/\s+/g," ").trim())}}} value={query} onChange={(e) => setQuery(e.target.value)} /></div>
+            <div className="search"><Search size={18} /><input ref={searchInputRef} type="search" aria-label="بحث في الطلبات" placeholder="اسم الزبون، الهاتف، المدينة أو أكواد الطلبات…" onPaste={e=>{const text=e.clipboardData.getData("text");if(codeList(text).length){e.preventDefault();setQuery(text.replace(/\s+/g," ").trim())}}} value={query} onChange={(e) => setQuery(e.target.value)} /></div>
             <CodeResults query={query} rows={visible} clear={()=>setQuery('')}/>
             <details className="advanced"><summary><SlidersHorizontal size={17}/> أدوات وفرز {Object.values(scope).some(Boolean)&&<b>تصفية نشطة</b>}</summary><div className="list-toolbar">
               {data.actor.role === 'admin' && <button className="btn ghost" onClick={async () => { try { setTrash(await api<Order[]>('trash')); } catch { setToast('تعذر فتح المحذوفات'); } }}>المحذوفات</button>}
@@ -657,6 +658,7 @@ function App() {
             <div className="filters stage-picker">
               <button type="button" className={filter==='all'?'selected':''} aria-pressed={filter==='all'} onClick={()=>setFilter('all')}>الكل <small>{scoped.length}</small></button>
               {stageOptions.filter(({key})=>key==='postponed').map(({key,label,count})=><button key={key} type="button" className={filter===key?'selected':''} aria-pressed={filter === key} onClick={()=>setFilter(key)}>{label} <small>{count}</small></button>)}
+              {!scope.carrier&&stageOptions.filter(({key})=>['confirmed','processing','on_way','delivery_failed','delivered'].includes(key)).map(({key,label,count})=><button type="button" key={key} className={'pc-stage '+(filter===key?'selected':'')} aria-pressed={filter===key} onClick={()=>setFilter(key)}>{label} <small>{count}</small></button>)}
               {!scope.carrier&&<select aria-label="تصفية حسب حالة الطلب" value={filter} onChange={e=>setFilter(e.target.value as DisplayStage|'all')}>
                 <option value="all">كل الحالات</option>
                 {stageGroups.map(([label,keys])=>{
@@ -668,7 +670,7 @@ function App() {
             <OrderDesk key={data.actor.id} orders={data.orders} rows={batchMode?batchOrders:visible} batch={batchMode} filtered={hasFilters} view={{scope,sort,filter}} open={setSelected}
               apply={v=>{setScope(v.scope);setSort(v.sort);setFilter(v.filter);setQuery('');setSelectedOrderIds(new Set());setBatchMode(false)}}/>
             {batchMode && <div className="batch-code-bar"><div><strong>{batchOrders.length} طلبية محددة</strong><small>حدّد من القائمة، أو اختر كل نتائج البحث والتصفية. النسخ والطباعة للنتائج المحددة ضمن الفلاتر الحالية فقط.</small></div><div className="batch-code-actions"><button type="button" className="btn ghost" disabled={!visible.length} onClick={() => toggleAllBatchOrders(visible)}>{visible.length && visible.every((order) => selectedOrderIds.has(order.id)) ? 'إلغاء تحديد النتائج' : `تحديد النتائج (${visible.length})`}</button><button type="button" className="btn ghost" disabled={!batchOrders.length} onClick={() => void copyBatchCodes('rukn')}>نسخ أكواد ركن</button><button type="button" className="btn ghost" disabled={!batchOrders.some((order) => order.shipmentReference)} onClick={() => void copyBatchCodes('darb')}>نسخ أكواد درب السبيل</button></div><PrintOptions orders={batchOrders} size={labelSize} change={setLabelSize}/></div>}
-            {visible.length ? <><OrderList orders={visible.slice(0, visibleLimit)} onSelect={setSelected} batchMode={batchMode} selectedIds={selectedOrderIds} onToggle={toggleBatchOrder} />{visible.length > visibleLimit && <div className="load-more"><span>عرض {visibleLimit} من {visible.length} طلب</span><button type="button" className="btn ghost" onClick={() => setVisibleLimit((value) => value + 30)}>عرض المزيد</button></div>}</> : <Empty title={hasFilters ? 'لا توجد طلبات مطابقة' : 'ما فيش طلبات هنا بعد'} description={hasFilters ? 'جرّب تغيير البحث أو حالة الطلب.' : 'أضف أول طلب جديد.'} onClick={hasFilters ? undefined : () => setFormOpen(true)} />}
+            {visible.length ? <><OrderList sort={sort} setSort={setSort} orders={visible.slice(0, visibleLimit)} onSelect={setSelected} batchMode={batchMode} selectedIds={selectedOrderIds} onToggle={toggleBatchOrder} />{visible.length > visibleLimit && <div className="load-more"><span>عرض {visibleLimit} من {visible.length} طلب</span><button type="button" className="btn ghost" onClick={() => setVisibleLimit((value) => value + 30)}>عرض المزيد</button></div>}</> : <Empty title={hasFilters ? 'لا توجد طلبات مطابقة' : 'ما فيش طلبات هنا بعد'} description={hasFilters ? 'جرّب تغيير البحث أو حالة الطلب.' : 'أضف أول طلب جديد.'} onClick={hasFilters ? undefined : () => setFormOpen(true)} />}
           </div>
         </>}
 
@@ -690,7 +692,7 @@ function App() {
               </div>
               <span className="count-pill">{shippingOrders.length} شحنة</span>
             </div>
-            {shippingOrders.length ? <><OrderList orders={shippingOrders.slice(0, visibleLimit)} onSelect={setSelected} showTracking />{shippingOrders.length > visibleLimit && <div className="load-more"><span>عرض {visibleLimit} من {shippingOrders.length} شحنة</span><button type="button" className="btn ghost" onClick={() => setVisibleLimit((value) => value + 30)}>عرض المزيد</button></div>}</> : <Empty title={query.trim() ? 'لم نجد شحنات مطابقة' : 'لا توجد شحنات بعد'} description={query.trim() ? 'جرّب رقم تتبع أو اسمًا آخر.' : 'أضف أول طلب ليظهر رقم التتبع وتحديثاته هنا.'} onClick={query.trim() ? undefined : () => setFormOpen(true)} />}
+            {shippingOrders.length ? <><OrderList orders={shippingOrders.slice(0, visibleLimit)} onSelect={setSelected} showTracking sort={sort} setSort={setSort} />{shippingOrders.length > visibleLimit && <div className="load-more"><span>عرض {visibleLimit} من {shippingOrders.length} شحنة</span><button type="button" className="btn ghost" onClick={() => setVisibleLimit((value) => value + 30)}>عرض المزيد</button></div>}</> : <Empty title={query.trim() ? 'لم نجد شحنات مطابقة' : 'لا توجد شحنات بعد'} description={query.trim() ? 'جرّب رقم تتبع أو اسمًا آخر.' : 'أضف أول طلب ليظهر رقم التتبع وتحديثاته هنا.'} onClick={query.trim() ? undefined : () => setFormOpen(true)} />}
           </div>
         </>}
 
@@ -761,8 +763,15 @@ function orderProductSummary(order: Order) {
   const items = order.items?.length ? order.items : [order];
   return `${items[0].product} × ${items[0].quantity}${items.length > 1 ? ` · +${items.length - 1} منتج` : ''}`;
 }
-function OrderList({ orders, onSelect, compact = false, showTracking = !compact, batchMode = false, selectedIds, onToggle }: { orders: Order[]; onSelect: (order: Order) => void; compact?: boolean; showTracking?: boolean; batchMode?: boolean; selectedIds?: Set<string>; onToggle?: (id: string) => void }) {
+function OrderList({ sort, setSort, orders, onSelect, compact = false, showTracking = !compact, batchMode = false, selectedIds, onToggle }: { sort?:OrderSort; setSort?:(next:OrderSort)=>void; orders: Order[]; onSelect: (order: Order) => void; compact?: boolean; showTracking?: boolean; batchMode?: boolean; selectedIds?: Set<string>; onToggle?: (id: string) => void }) {
+  function heading(label:string,descending:OrderSort,ascending:OrderSort) {
+    if(!setSort)return <span>{label}</span>;
+    const active=sort===descending||sort===ascending;
+    const Icon=sort===descending?ArrowDown:sort===ascending?ArrowUp:ArrowUpDown;
+    return <button type="button" aria-pressed={active} onClick={()=>setSort(sort===descending?ascending:descending)}>{label}<Icon size={13}/></button>
+  }
   return <div className={`order-list ${compact ? 'compact' : ''}`}>
+    <div className="pc-head">{heading('الطلب والتاريخ','newest','oldest')}<span>الزبون / الهاتف</span><span>الوجهة / الشحنة</span><span className="pc-product">المنتج / المسؤول</span>{heading('الإجمالي','highest_total','lowest_total')}<span>حالة الطلب</span><span>{batchMode?'':'نسخ'}</span></div>
     <div className="table-head"><span>الزبون / الطلب</span><span>رسالة الزبون</span><span>التاريخ</span><span>القيمة</span><span>الحالة</span><span /></div>
     {orders.map((order) => <div
       className={`order-row ${batchMode ? 'batch-select-row' : ''} ${selectedIds?.has(order.id) ? 'batch-selected' : ''}`} role="group" key={order.id}
@@ -771,6 +780,7 @@ function OrderList({ orders, onSelect, compact = false, showTracking = !compact,
       <button type="button" className="row-open-action" aria-pressed={batchMode ? selectedIds?.has(order.id) : undefined} onClick={() => batchMode ? onToggle?.(order.id) : onSelect(order)}
         aria-label={batchMode ? `${selectedIds?.has(order.id) ? 'إلغاء تحديد' : 'تحديد'} الطلب ${orderNumber(order)}` : `فتح الطلب ${orderNumber(order)} للزبون ${order.customer}`} />
       {batchMode && <span className="batch-row-check" aria-hidden="true">{selectedIds?.has(order.id) && <Check size={16} />}</span>}
+      <div className="pc-cell pc-id"><b dir="ltr">{orderNumber(order)}</b><small>{shortDate(order.createdAt)}</small></div>
       <div className="order-customer"><span className="customer-avatar">{order.customer.slice(0, 1)}</span><span>
         <strong>{order.customer}</strong>
         <span className="order-id-line"><small> <b dir="ltr">{orderNumber(order)}</b></small></span>
@@ -779,10 +789,13 @@ function OrderList({ orders, onSelect, compact = false, showTracking = !compact,
         {showTracking && order.shipmentReference && <span className="row-tracking"><small>درب السبيل <b dir="ltr">{order.shipmentReference}</b></small></span>}
         <small className="order-meta">{orderProductSummary(order)}{order.createdByName ? ` · أدخله ${order.createdByName}` : ''}</small>
       </span></div>
-      {batchMode?<span/>:<RowMessage order={order}/>}
+      <div className="pc-cell"><b title={[order.city,order.area].filter(Boolean).join('، ')}>{order.city}{order.area&&order.area!==order.city?'، '+order.area:''}</b><small>{order.shipmentReference&&!order.carrierDeletedAt?<bdi dir="ltr">#{order.shipmentReference}</bdi>:'بدون شحنة'}</small></div>
+      <div className="pc-cell pc-product"><b title={orderProductSummary(order)}>{orderProductSummary(order)}</b><small>{order.createdByName||order.agentName||'—'}</small></div>
+      {batchMode?<span className="row-placeholder"/>:<RowMessage order={order}/>}
       <span className="date-cell">{shortDate(order.createdAt)}</span>
-      <strong className="money-cell">{money(orderTotal(order))}</strong>
-      <Status value={order.status} carrier={order.darbStatus} />
+      <strong className="money-cell">{money(orderTotal(order))}
+        <small className="pc-balance">{order.paymentReview?'مراجعة الدفع':['cancelled','returning','returned','released','attention'].includes(displayStage(order))?'—':order.paid>=orderTotal(order)?'مسدّد':(displayStage(order)==='delivered'?'للمطابقة ':'باقي ')+money(orderTotal(order)-order.paid)}</small></strong>
+      <Status value={displayStage(order)==="attention"?"attention":order.status} carrier={order.darbStatus} />
       <ChevronLeft className="row-chevron" size={18} />
     </div>)}
   </div>;
