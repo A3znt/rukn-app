@@ -108,7 +108,7 @@ test('dialogs and keyboard users have focus, Escape, and skip-to-content afforda
   assert.match(main, /closeButtonRef\.current\?\.focus\(\)/);
   assert.match(main, /aria-pressed=\{mode === 'admin'\}/);
   assert.match(form, /role="dialog" aria-modal="true"/);
-  assert.match(form, /aria-pressed=\{form\.source === 'facebook'\}/);
+  assert.doesNotMatch(form, /فيسبوك|إنستغرام|form\.source/);
   assert.match(form, /closeButtonRef\.current\?\.focus\(\)/);
   assert.match(theme, /\.skip-link:focus/);
 });

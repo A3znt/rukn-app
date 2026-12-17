@@ -1,13 +1,11 @@
+import {stageOf} from '../../shared/shipment-stage.mjs';
 import {needsPacking} from '../../shared/inventory.mjs';
 import { orderNumber, orderTotal, type Order, type OrderStatus } from './api';
 import { localPhone } from '../../shared/phone.mjs';
 
 export type DisplayStage=OrderStatus|'booked'|'released'|'returning';
 export function displayStage(order: Pick<Order,'status'> & Partial<Pick<Order,'darbStatus'>>):DisplayStage {
-  if (order.status==='attention'||order.status==='creating') return order.status;
-  const code=order.darbStatus;
-  if(code==='return_in_transit') return 'returning';
-  return code==='released'||code==='returning'||code==='booked'?code:order.status;
+  return stageOf(order);
 }
 
 export function dashboardMetrics(orders: readonly Order[]) {

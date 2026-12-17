@@ -1,21 +1,22 @@
 import { canCorrectShipment } from '../../shared/shipment-recovery.mjs';
 
-import { isReturnInTransit } from '../../shared/return-replacement.mjs';
+import { stageOf } from '../../shared/shipment-stage.mjs';
 
 const staleAfterMs = 48 * 60 * 60 * 1000;
-const openShipment = new Set(['confirmed', 'processing', 'on_way']);
+const openShipment = new Set(['confirmed', 'booked', 'processing', 'on_way']);
 
 export function buildActionQueue(orders, now = Date.now(), replacements = new Map()) {
   const entries = [];
   const replaced = new Set(orders.map((order) => order.replacementOfId).filter(Boolean));
   for (const order of orders) {
-    if (order.deletedAt || order.carrierDeletedAt || order.status === 'delivered') continue;
+    const stage=stageOf(order);
+    if (order.deletedAt || order.carrierDeletedAt || stage === 'delivered') continue;
     const parsed = Date.parse(order.updatedAt);
     const updated = Number.isFinite(parsed) ? parsed : null;
     let kind;
-    if(order.darbStatus==='released'){
+    if(stage==='released'){
       kind='released';
-    } else if (!order.carrierDeletedAt && isReturnInTransit(order.darbStatus)) {
+    } else if (!order.carrierDeletedAt && stage==='returning') {
       kind = 'returning';
     } else if (order.status === 'cancelled' && (!order.darbStatus||['cancelled','canceled'].includes(order.darbStatus)) && !order.carrierDeletedAt && replacements.get(order.id)?.length && !replaced.has(order.id)) {
       kind = 'replacement';
@@ -25,11 +26,11 @@ export function buildActionQueue(orders, now = Date.now(), replacements = new Ma
       kind='review';
     } else if (order.status === 'attention') {
       kind = order.readyToRetry && !order.shippingError && !order.carrierDeletedAt && canCorrectShipment(order) ? 'ready' : 'review';
-    } else if (!order.carrierDeletedAt && order.status === 'delivery_failed') {
+    } else if (!order.carrierDeletedAt && stage === 'delivery_failed') {
       kind = 'failed';
-    } else if (!order.carrierDeletedAt && order.status === 'postponed') {
+    } else if (!order.carrierDeletedAt && stage === 'postponed') {
       kind = 'postponed';
-    } else if (!order.carrierDeletedAt && order.shipmentReference && openShipment.has(order.status) &&
+    } else if (!order.carrierDeletedAt && order.shipmentReference && openShipment.has(stage) &&
       updated !== null && now - updated >= staleAfterMs) {
       kind = 'stale';
     }

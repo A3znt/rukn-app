@@ -8,7 +8,7 @@ export interface Order {
   followUp?:FollowUp;followUpHistory?:FollowUp[];
   id: string; deletedAt?: string; carrierDeletedAt?: string; shipmentId?: string; previousShipmentReference?: string; orderNumber?: string; createdById?: string; createdByName?: string; createdByAdminOnBehalf?: boolean;
   replacementOfId?: string; replacementOfNumber?: string;
-  createdAt: string; updatedAt: string; source: 'facebook' | 'instagram';
+  createdAt: string; updatedAt: string; source: '' | 'facebook' | 'instagram';
   paymentMethod?: string; customer: string; phone: string; additionalPhones?: string[]; city: string; area: string; address: string;
   product: string; quantity: number; unitPrice: number; items?: OrderItem[]; deliveryFee: number; paid: number; weightKg?: number;
   warehouseProductId?: string; warehouseVariantId?: string; sku?: string;

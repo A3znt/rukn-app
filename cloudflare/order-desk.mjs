@@ -17,7 +17,7 @@ function viewOf(value){
  }
  if(clean.to&&clean.from>clean.to)throw Error('راجع ترتيب التاريخين.');
  if(![0,1,7,30].includes(scope.days)||!['','due','sms','packing','balance'].includes(clean.task))throw Error('راجع الفترة والفئة.');
- return {name,sort,filter,scope:{...clean,active:scope.active===true,days:scope.days}};
+ return {name,sort,filter,scope:{...clean,source:'',active:scope.active===true,days:scope.days}};
 }
 
 export async function orderDesk(actor,input,requireOwnOrder){
@@ -25,6 +25,7 @@ export async function orderDesk(actor,input,requireOwnOrder){
  const store=ordersStore();
  const entry=await store.getWithMetadata(key);
  const desk=entry?.data||{views:[],marks:{},revision:''};
+ for(const view of desk.views)view.scope.source='';
  if(!input.operation)return desk;
  if(input.revision!==desk.revision)throw Error('تغيّرت القائمة على جهاز آخر. حدّثها وأعد المحاولة.');
  if(input.operation==='save'){

@@ -1,0 +1,22 @@
+.app-shell .order-row .row-message{position:relative;z-index:2;justify-self:start;width:max-content;pointer-events:auto}
+.row-message .copy-button,.order-messages .copy-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:7px 10px;border-radius:11px;background:#f7f0e6;color:#684724;border:1px solid #e9d9c4;min-height:40px;font-size:13px;cursor:pointer}
+.order-messages{padding:0 15px;background:#fff;border:1px solid #e6ded3;border-radius:16px;margin-bottom:14px;flex-shrink:0}
+.order-messages summary,.trace-drift{display:flex;align-items:center;gap:8px;color:#513923;font-weight:650;cursor:pointer;min-height:56px;list-style:none}
+.order-messages summary strong{margin-inline-start:auto;background:#f6eee1;border-radius:12px;padding:4px 10px;font-size:13px}
+.order-messages summary:after{content:'+';font-size:21px}
+.order-messages[open] summary:after{content:'−'}
+.order-messages>div{display:flex;gap:6px;margin:5px 0 10px}
+.order-messages>div button{flex:1;min-height:42px;border-radius:11px;border:1px solid var(--rule);font-size:14px;font-weight:650;color:#463427;background:#fff;cursor:pointer}
+.order-messages>div button[aria-pressed=true],.order-messages>.copy-button{background:#533c30;color:white}
+.order-messages textarea{width:100%;resize:vertical;line-height:1.7;padding:12px;font-family:inherit}
+.order-messages>.copy-button{width:100%;font-size:15px;margin:6px 0}
+.order-messages small{display:block;color:#705637;margin:4px 0 12px;line-height:1.65}
+.row-message .copy-button.copied,.order-messages .copy-button.copied{background:#e1f1e8;color:#195841}
+.trace-drift{padding:12px;background:#fff0dd;line-height:1.7;font-size:14px}
+.trace-drift button{flex-shrink:0}
+.app-shell .status-returning,.app-shell .status-released{background:#f2ebf6;color:#62426e}
+.app-shell .status-booked{background:#eee9db;color:#635126}
+@media screen and (max-width:760px){
+ .app-shell .order-hub .order-row .row-message{grid-area:source;justify-self:end}
+ .app-shell .order-list.compact .row-message{justify-self:end}
+}

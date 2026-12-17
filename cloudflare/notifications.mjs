@@ -1,5 +1,5 @@
 import { buildPushPayload } from '@block65/webcrypto-web-push';
-import { isReturnInTransit } from '../shared/return-replacement.mjs';
+import {carrierStage} from '../shared/shipment-stage.mjs';
 import { binding, ordersStore } from './runtime.mjs';
 
 const agentIdValid = (id) => /^[a-f0-9-]{36}$/i.test(String(id || ''));
@@ -11,23 +11,18 @@ const safeText = (value) => {
     ? value.name || value.title || value.description || value.message || '' : '';
   return String(text).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 280);
 };
-const normalizeStatus = (value) => String(value || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+const normalizeStatus = (value) => String(value || '').trim().replace(/([a-z])([A-Z])/g,'$1_$2').toLowerCase().replace(/[\s-]+/g, '_');
 
 export function carrierEvent(record) {
   const entries = Array.isArray(record?.timeline) ? record.timeline : [];
   const latest = entries.at(-1);
   const status = normalizeStatus(record?.status);
   const timelineStatus = normalizeStatus(latest?.status || latest?.type);
-  const selected = [status, ...(status ? [] : [timelineStatus])].find((value) =>
-    isReturnInTransit(value) || ['postponed', 'deferred', 'rescheduled', 'delayed', 'مؤجل', 'مؤجلة', 'تم_التأجيل',
-      'failed', 'undelivered', 'delivery_failed', 'attempt_failed', 'تعذر', 'تعذر_التسليم', 'فشل_التوصيل',
-      'cancelled', 'canceled', 'ملغي', 'ملغية', 'تم_الإلغاء',
-      'returned', 'return', 'مرتجع', 'راجعة', 'راجع'].includes(value));
-  if (!selected) return null;
-  const kind = isReturnInTransit(selected) ? 'returning' : ['postponed', 'deferred', 'rescheduled', 'delayed', 'مؤجل', 'مؤجلة', 'تم_التأجيل'].includes(selected)
-    ? 'postponed' : ['cancelled', 'canceled', 'ملغي', 'ملغية', 'تم_الإلغاء'].includes(selected) ? 'cancelled'
-      : ['returned', 'return', 'مرتجع', 'راجعة', 'راجع'].includes(selected) ? 'returned' : 'delivery_failed';
-  const matchingTimeline = timelineStatus === selected ? latest : entries.findLast((item) => normalizeStatus(item?.status || item?.type) === selected);
+  const selected=status||timelineStatus;
+  const kind=carrierStage(selected);
+  if(!['returning','postponed','cancelled','returned','delivery_failed'].includes(kind))return null;
+  const matchingTimeline=entries.filter(item=>!item?.isPrivate&&carrierStage(item?.status||item?.type)===kind)
+    .reverse().sort((a,b)=>(Date.parse(b.timestamp||b.createdAt)||0)-(Date.parse(a.timestamp||a.createdAt)||0))[0];
   const candidates = [record?.statusReason, record?.failureReason, record?.postponementReason,
     record?.cancellationReason, record?.reason, matchingTimeline?.remarks, matchingTimeline?.reason, matchingTimeline?.description,
     record?.lastEvent?.reason, record?.lastEvent?.description];

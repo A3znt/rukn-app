@@ -1,3 +1,4 @@
+import {carrierStage} from '../../shared/shipment-stage.mjs';
 import {useEffect,useState} from 'react';
 import {MapPin,Phone,Truck,RefreshCw,ChevronDown,Navigation,Building2} from 'lucide-react';
 import {api,money,orderTotal,type Order} from './api';
@@ -14,7 +15,7 @@ type Trace={
 };
 const date=new Intl.DateTimeFormat('ar-LY',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit',timeZone:'Africa/Tripoli'});
 const stamp=(at:string)=>at?date.format(Date.parse(at)):'';
-export default function ParcelTrace({order}:{order:Order}){
+export default function ParcelTrace({order,sync,busyAction}:{order:Order;sync:()=>void;busyAction:boolean}){
  const [revision,refresh]=useState(0);
  const [data,setData]=useState<Trace>();
  const [failed,setFailed]=useState(false);
@@ -45,6 +46,7 @@ export default function ParcelTrace({order}:{order:Order}){
   {busy&&<p role="status">نتحقق من آخر حركة للشحنة…</p>}
   {failed&&<p role="alert">تعذّر جلب موقع الشحنة ورقم المسؤول. جرّب التحديث.</p>}
   {data&&<>
+   {data.status&&carrierStage(data.status)!==carrierStage(order.darbStatus)&&<div role="alert" className="trace-drift">تغيّرت الحالة لدى درب السبيل. حدّث الطلب قبل نسخ الرسالة.<button disabled={busyAction} className="btn ghost" onClick={sync}>مزامنة الآن</button></div>}
    <div className="trace-route"><div><span>حالة الشحنة</span><strong>{carrierLabel(data.status)}</strong></div><div><span><MapPin size={13}/> الوجهة</span><strong>{order.city}</strong></div></div>
    {!done&&<div className="trace-payment">
     <span>الدفع الإلكتروني لدى الناقل · {data.cardEnabled?'مفعّل':'غير مؤكّد'}</span>

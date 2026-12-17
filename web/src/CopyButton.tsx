@@ -5,11 +5,11 @@ interface Props {
   value: string;
   label: string;
   compact?: boolean;
-  className?: string;
+  className?: string; caption?:string;
 }
 
 /** Clipboard access requires HTTPS. Never auto-copy; only run after an explicit click. */
-export default function CopyButton({ value, label, compact = false, className = '' }: Props) {
+export default function CopyButton({ value, label, compact = false, className = '', caption }: Props) {
   const [state, setState] = useState<'idle' | 'copied' | 'error'>('idle');
   useEffect(() => { setState('idle'); }, [value]);
   useEffect(() => {
@@ -43,7 +43,7 @@ export default function CopyButton({ value, label, compact = false, className = 
       disabled={!value.trim()}
     >
       <Icon size={compact ? 14 : 16} aria-hidden="true" />
-      {!compact && <span>{state === 'idle' ? 'نسخ' : text}</span>}
+      {!compact && <span>{state === 'idle' ? caption||'نسخ' : text}</span>}
       <span className="sr-only" aria-live="polite">{state === 'idle' ? '' : `${label}: ${text}`}</span>
     </button>
   );

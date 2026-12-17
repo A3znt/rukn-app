@@ -1,3 +1,4 @@
+import {stageOf,stageNames} from '../../shared/shipment-stage.mjs';
 /**
  * Serialize only the orders already visible to this signed-in user.
  * CSV injection is mitigated because spreadsheet applications may execute
@@ -5,24 +6,13 @@
  */
 import { localPhone } from '../../shared/phone.mjs';
 const headings = [
-  'رقم الطلب', 'تاريخ الإنشاء', 'الزبون', 'رقم الهاتف', 'المصدر',
+  'رقم الطلب', 'تاريخ الإنشاء', 'الزبون', 'رقم الهاتف',
   'المنتج', 'الكمية', 'سعر القطعة', 'رسوم التوصيل', 'الإجمالي',
   'المحصّل', 'المتبقي', 'حالة الطلب', 'رقم التتبع',
   'المدينة', 'المنطقة', 'العنوان', 'المندوبة', 'ملاحظات', 'أرقام إضافية', 'الوزن التقريبي (كجم)', 'كل المنتجات', 'طريقة الدفع', 'حالة درب السبيل',
 ];
 
-const statuses = {
-  creating: 'جاري إنشاء الشحنة',
-  confirmed: 'قيد التجهيز',
-  processing: 'قيد المعالجة',
-  on_way: 'في الطريق',
-  postponed: 'مؤجل',
-  delivery_failed: 'تعذر التوصيل',
-  delivered: 'تم التسليم',
-  returned: 'مرتجع',
-  cancelled: 'ملغي',
-  attention: 'يحتاج مراجعة',
-};
+
 
 export function csvCell(input) {
   const value = input == null ? '' : String(input);
@@ -38,9 +28,9 @@ export function exportOrdersCsv(orders) {
     const remaining = Math.max(0, total - order.paid);
     lines.push([
       order.exportNumber, order.createdAt, order.customer, localPhone(order.phone),
-      order.source === 'instagram' ? 'إنستغرام' : 'فيسبوك',
+
       order.product, order.quantity, order.unitPrice, order.deliveryFee,
-      total, order.paid, remaining, statuses[order.status] || order.status,
+      total, order.paid, remaining, stageNames[stageOf(order)] || order.status,
       order.shipmentReference, order.city, order.area, order.address,
       order.agentName || '', order.notes, (order.additionalPhones || []).map(localPhone).join(' / '), order.weightKg || '',
       items.map((item) => `${item.product} × ${item.quantity} × ${item.unitPrice}`).join(' | '), order.paymentMethod || 'كاش', order.darbStatus||'',

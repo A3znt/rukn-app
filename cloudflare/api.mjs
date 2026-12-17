@@ -175,7 +175,7 @@ export default async function handler(request) {
           await notifyAdminActivity('edited', saved, 'عُدّل الطلب', actorLabel);
           return json({ ok: true, data: saved });
         }
-        const patch = { notes: String(form.notes || '').trim().slice(0, 500), source: form.source === 'instagram' ? 'instagram' : 'facebook' };
+        const patch = { notes: String(form.notes || '').trim().slice(0, 500) };
         if (canCorrectShipment(data)) {
           const { clean, service, estimate, deliveryFee } = await quoteOrder({ ...data, ...form });
           Object.assign(patch, clean, { serviceId: service, deliveryFee, shippingPrice: estimate, shippingError: '', readyToRetry: true });

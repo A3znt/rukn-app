@@ -1,3 +1,4 @@
+import {carrierStage} from '../shared/shipment-stage.mjs';
 import {collectionPlan,electronic,paymentLog,transferAccount,transferNotes} from './customer-payment.mjs';
 import { canSettleOrderCommission } from './order-accounting.mjs';
 import { canCorrectShipment } from '../shared/shipment-recovery.mjs';
@@ -89,7 +90,7 @@ export function validateOrder(input) {
   const method = input.paymentMethod ?? electronic;
   if (typeof method !== 'string' || !method.trim() || method.trim().length > 50 || /[\r\n]/.test(method)) throw new Error('أدخل اسم طريقة الدفع حتى 50 حرفًا.');
   result.paymentMethod = method.trim();
-  result.source = input.source === 'instagram' ? 'instagram' : 'facebook';
+  result.source = ['facebook','instagram'].includes(input.source) ? input.source : '';
   result.notes = String(input.notes || '').trim().slice(0, 500);
   const rawItems = Array.isArray(input.items) && input.items.length ? input.items : [input];
   if (rawItems.length > 8) throw new Error('يمكن إضافة حتى ثمانية منتجات في الطلب الواحد.');
@@ -628,14 +629,8 @@ export async function syncSmsDelivery(id) {
   }
   return Object.keys(change).length ? updateOrder(id, change) : order;
 }
-export function isOnWayStatus(value) {
-  const normalized = String(value || '').replace(/([a-z])([A-Z])/g, '$1_$2').toLowerCase().replace(/[\s-]+/g, '_');
-  return ['shipped', 'in_transit', 'out_for_delivery', 'on_the_way', 'on_way', 'dispatched', 'with_driver',
-    'في_الطريق', 'قيد_التوصيل', 'قيد_التسليم', 'خرج_للتوصيل', 'خرجت_للتوصيل', 'جاري_التوصيل'].includes(normalized);
-}
-export function isDeliveredStatus(value) {
-  return ['completed', 'delivered', 'تم_التسليم'].includes(String(value || '').toLowerCase().replace(/[\s-]+/g, '_'));
-}
+export function isOnWayStatus(value) { return carrierStage(value)==='on_way'; }
+export function isDeliveredStatus(value) { return carrierStage(value)==='delivered'; }
 export function exactShipment(payload, reference) {
   const rows = Array.isArray(payload) ? payload : payload?.results ?? [payload];
   if (!Array.isArray(rows)) return null;
@@ -849,8 +844,8 @@ export async function syncOrder(id, { requireFound = false, requireStatus = fals
   let event = carrierEvent(record);
   if (event && !event.reason) {
     try {
-      const timeline = await darb('GET', `/api/local/shipments/timeline/${encodeURIComponent(entry.data.shipmentReference)}`);
-      const rows = Array.isArray(timeline) ? timeline : timeline?.results;
+      const timeline = await darb('GET', `/api/local/shipments/timeline/${encodeURIComponent(record.reference||entry.data.shipmentReference)}`);
+      const rows = timeline?._id && timeline._id!==record._id ? null : Array.isArray(timeline) ? timeline : timeline?.timeline ?? timeline?.results;
       if (Array.isArray(rows)) event = carrierEvent({ ...record, timeline: rows }) || event;
     } catch { /* Some Darb accounts do not expose the timeline endpoint. */ }
   }
@@ -866,9 +861,9 @@ export async function syncOrder(id, { requireFound = false, requireStatus = fals
   else if (event?.kind === 'delivery_failed') updates.status = 'delivery_failed';
   else if (event?.kind === 'cancelled') updates.status = 'cancelled';
   else if (event?.kind === 'returned') updates.status = 'returned';
-  else if (status.toLowerCase() === 'processing') updates.status = 'processing';
+  else if (carrierStage(status)==='processing') updates.status='processing';
   else if (isOnWayStatus(status) && latest.status !== 'on_way') updates.status = 'on_way';
-  else if (status.toLowerCase() === 'pending' && (latest.darbStatus === 'not_found' || ['postponed', 'delivery_failed', 'processing'].includes(latest.status))) updates.status = 'confirmed';
+  else if (['confirmed','booked'].includes(carrierStage(status)) && (latest.darbStatus === 'not_found' || ['postponed','delivery_failed','processing','on_way'].includes(latest.status))) updates.status = 'confirmed';
   else if (isDeliveredStatus(status)) updates.status = 'delivered';
   else if (status.toLowerCase() === 'returned') updates.status = 'returned';
   if (latest.darbStatus === 'not_found') {
@@ -879,7 +874,7 @@ export async function syncOrder(id, { requireFound = false, requireStatus = fals
     updates.shippingError = '';
   }
   if (updates.status === latest.status) delete updates.status;
-  if (!event && latest.carrierReason && updates.status) updates.carrierReason = '';
+  if (!event && latest.carrierReason && (updates.status||updates.darbStatus)) updates.carrierReason = '';
   if (!Object.keys(updates).length) {
     if (event) {
       try { await createCarrierNotification(latest, event); }
