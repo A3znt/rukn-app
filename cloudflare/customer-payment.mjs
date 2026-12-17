@@ -1,3 +1,4 @@
+import {carrierStage} from '../shared/shipment-stage.mjs';
 const cents=n=>Math.round(Number(n)*100);
 export const electronic='الدفع الإلكتروني';
 
@@ -56,6 +57,6 @@ export function paymentInput(order,input){
  if(!Number.isFinite(amount)||amount<=0||Math.abs(cents(amount)/100-amount)>0.000001)throw Error('أدخل مبلغًا موجبًا حتى منزلتين عشريتين.');
  const paid=(cents(order.paid||0)+(input.reverse?-1:1)*cents(amount))/100;
  if(paid<0||paid>10000000)throw Error('راجع قيمة الدفعة.');
- if(!input.reverse&&['cancelled','returned'].includes(order.status))throw Error('لا يمكن تحصيل طلب ملغي أو مرتجع.');
+ if(!input.reverse&&[order.status,carrierStage(order.darbStatus)].some(stage=>['cancelled','returned','returning','released'].includes(stage)))throw Error('لا يمكن تحصيل طلب ملغي أو مرتجع.');
  return paid;
 }

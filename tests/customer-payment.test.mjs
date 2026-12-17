@@ -40,3 +40,11 @@ test('posted amounts are additive and a stale or invalid reversal cannot replace
  assert.throws(()=>paymentInput(o,{amount:101,reverse:true,version:'v'}));
  assert.throws(()=>paymentInput(o,{amount:10,version:'old'}));
 });
+
+test('Closed and returning orders cannot be charged even when local status lags',()=>{
+ for(const darbStatus of ['returning','released','returned','cancelled']){
+  const o={updatedAt:'v',paid:100,status:'confirmed',darbStatus};
+  assert.throws(()=>paymentInput(o,{amount:10,version:'v'}));
+  assert.equal(paymentInput(o,{amount:10,version:'v',reverse:true}),90);
+ }
+});

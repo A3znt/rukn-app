@@ -260,7 +260,7 @@ export default async function handler(request) {
           const paid = Number(input.paid);
           if (!Number.isFinite(paid) || paid < 0 || paid > 10000000) throw new Error('المبلغ غير صحيح.');
           ensureValidCollection(paid, Number(entry.data.unitPrice || 0), Number(entry.data.quantity || 0), Number(entry.data.deliveryFee || 0), entry.data.items);
-          if(entry.data.shipmentReference)throw Error('استخدم تسجيل دفعة من تفاصيل الطلب.');
+          if(entry.data.shipmentReference||['cancelled','returned'].includes(entry.data.status))throw Error('استخدم تسجيل دفعة من تفاصيل الطلب.');
           Object.assign(patch,{paid},paymentLog(entry.data,paid,actorLabel,entry.data.paymentMethod));
         }
         if (input.manualCancellationReason !== undefined) {

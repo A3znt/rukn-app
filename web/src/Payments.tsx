@@ -1,4 +1,5 @@
 import {createContext,useContext,useState} from 'react';
+import {displayStage} from './order-view';
 import {CreditCard,Landmark} from 'lucide-react';
 import {money,orderNumber,orderTotal,type Order,type Settings} from './api';
 import CopyButton from './CopyButton';
@@ -35,7 +36,13 @@ export function Payments({order,admin,busy,run}:{order:Order;admin:boolean;busy:
  const valid=amount>0&&amount<=limit&&Number(amount.toFixed(2))===amount;
  const pending=!!order.shipmentReference&&order.darbStatus==='pending'&&order.status==='confirmed';
  const locked=!!order.shipmentReference&&!pending&&!['delivered','cancelled','returned'].includes(order.status);
- const closed=['cancelled','returned'].includes(order.status);
+ const stage=displayStage(order);
+ const closed=['cancelled','returned','returning','released'].includes(stage)||['cancelled','returned'].includes(order.status);
+ const review=!!order.paymentReview||stage==='attention';
+ const label=closed?(order.paid?'مراجعة استرداد':'لا تحصيل'):review?'تحتاج مطابقة':!due?'مسدّد بالكامل':order.paid?'دفع جزئي':'غير مسدّد';
+ const record=['ركن · طلب '+orderNumber(order),order.shipmentReference?'درب السبيل '+order.shipmentReference:'',
+  'المنتجات '+money(gross-order.deliveryFee),'التوصيل '+money(order.deliveryFee),'الإجمالي '+money(gross),
+  'المدفوع '+money(order.paid),label,closed||review?'':'المتبقي '+money(due)].filter(Boolean).join('\n');
  function submit(){
   if(!valid||busy)return;
   const action=reverse?'عكس دفعة':'تأكيد استلام';
@@ -43,22 +50,26 @@ export function Payments({order,admin,busy,run}:{order:Order;admin:boolean;busy:
   run('addPayment',{amount,method,reverse,version:order.updatedAt},pending?'حُفظت الدفعة وأُرسل التعديل لدرب السبيل':'حُفظت الحركة في ركن');
  }
  return <div className="detail-section payments">
- <h3 id="detail-collection-title" tabIndex={-1}><CreditCard size={20}/>التحصيل</h3>
- <div className="pay-totals"><span>شامل التوصيل<b>{money(gross)}</b></span><span>المدفوع<b>{money(order.paid)}</b></span><span>{closed?'للمراجعة':'المتبقي'}<b>{money(due)}</b></span></div>
+ <h3 id="detail-collection-title" tabIndex={-1}><CreditCard size={20}/>تفاصيل الدفع <span className="payment-state">{label}</span></h3>
+ <div className="payment-breakdown"><span>المنتجات <b>{money(gross-order.deliveryFee)}</b></span><span>التوصيل <b>{money(order.deliveryFee)}</b></span><span>الطريقة <b>{order.paymentMethod||'كاش'}</b></span></div>
+ <div className="pay-totals"><span>شامل التوصيل<b>{money(gross)}</b></span><span>المدفوع<b>{money(order.paid)}</b></span><span>{closed?'للتحصيل':(stage==='delivered'&&due)||review?'للمطابقة':'المتبقي'}<b>{money(closed?0:due)}</b></span></div>
+ {!closed&&gross>0&&<progress aria-label="نسبة السداد" max={gross} value={order.paid}/>}
+ {closed&&order.paid>0&&<p role="alert">راجع ردّ {money(order.paid)} للزبون. عكس الدفعة يحدّث السجل فقط ولا يحوّل الأموال.</p>}
+ <CopyButton caption="نسخ ملخص الدفع" label="ملخص الدفع" value={record}/>
  {order.paymentReview&&<p role="alert">راجع مبلغ التحصيل مع المندوب قبل التسليم. آخر دفعة مسجّلة في ركن فقط.</p>}
- <TransferCard order={order} due={closed?0:due}/>
- {admin&&order.status!=='creating'&&<div className="pay-entry">
+ {!closed&&!review&&due>0&&<TransferCard order={order} due={due}/>}
+ {admin&&!order.deletedAt&&!order.carrierDeletedAt&&order.status!=='creating'&&<div className="pay-entry">
   {order.paid>0&&<button className="pay-mode" onClick={()=>{setReverse(!reverse);setRaw('')}}>{reverse?'الرجوع لإضافة دفعة':'عكس مبلغ مسجّل'}</button>}
   {(reverse||(!closed&&due>0))&&<>
    <label>{reverse?'قيمة العكس':'دفعة جديدة'}<input type="number" min="0.01" max={limit} step="0.01" inputMode="decimal" placeholder="0.00" value={raw} onChange={e=>setRaw(e.target.value)}/></label>
    <label>الطريقة<select value={method} onChange={e=>setMethod(e.target.value)}><option>{electronic}</option><option>كاش</option></select></label>
    <button className="pay-mode" onClick={()=>setRaw(String(limit))}>{reverse?'عكس كامل المدفوع':'دفع كامل المتبقي'} · {money(limit)}</button>
-   {raw&&<small role="status">{valid?'المتبقي بعد التسجيل '+money(due+(reverse?amount:-amount)):'أدخل مبلغًا موجبًا حتى '+money(limit)}</small>}
+   {raw&&<small role="status">{valid?(closed?'المدفوع بعد العكس '+money(order.paid-amount):'المتبقي بعد التسجيل '+money(due+(reverse?amount:-amount))):'أدخل مبلغًا موجبًا حتى '+money(limit)}</small>}
    <small>{locked?'الشحنة تجاوزت مرحلة التعديل. راجع المندوب قبل التحصيل.':pending?'يُرسل المتبقي إلى درب السبيل.':'التسجيل في ركن فقط.'}</small>
    <button className="btn primary" disabled={busy||!valid} onClick={submit}>{reverse?'تأكيد العكس':'إضافة الدفعة'}</button>
   </>}
  </div>}
- {order.paymentHistory?.length?<details className="payment-history"><summary>سجل الدفعات ({order.paymentHistory.length})</summary>
- {[...order.paymentHistory].reverse().map((p,i)=><p key={i}><b>{p.amount<0?'عكس':'دفعة'} {money(Math.abs(p.amount))}</b> · {p.method} · {p.by}<br/>{new Date(p.at).toLocaleString('ar-LY',{timeZone:'Africa/Tripoli'})} · الرصيد {money(p.total)}</p>)}</details>:null}
+ {order.paymentHistory?.length?<details className="payment-history" open><summary>سجل الدفعات ({order.paymentHistory.length})</summary>
+ {[...order.paymentHistory].reverse().map((p,i)=><p key={i}><b>{p.amount<0?'عكس':'دفعة'} {money(Math.abs(p.amount))}</b> · {p.method} · {p.by}<br/>{new Date(p.at).toLocaleString('ar-LY',{timeZone:'Africa/Tripoli'})} · إجمالي المدفوع {money(p.total)}</p>)}</details>:null}
  </div>
 }

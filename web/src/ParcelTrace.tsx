@@ -1,3 +1,5 @@
+import OrderMessages from './OrderMessages';
+import {displayStage} from './order-view';
 import {carrierStage} from '../../shared/shipment-stage.mjs';
 import {useEffect,useState} from 'react';
 import {MapPin,Phone,Truck,RefreshCw,ChevronDown,Navigation,Building2} from 'lucide-react';
@@ -36,12 +38,15 @@ export default function ParcelTrace({order,sync,busyAction}:{order:Order;sync:()
   const timer=setInterval(()=>{if(!document.hidden&&!disposed)refresh(n=>n+1)},300000);
   return ()=>{disposed=true;clearInterval(timer)};
  },[enabled,order.id,order.shipmentReference,order.darbStatus,revision]);
- if(!enabled)return <CarrierHistory order={order}/>;
+ if(!enabled)return <><OrderMessages order={order}/><CarrierHistory order={order}/></>;
+ const delayed=displayStage(order)==='postponed';
+ const drift=Boolean(data?.status&&carrierStage(data.status)!==carrierStage(order.darbStatus));
+ const messages=<OrderMessages order={order} trace={data} loading={busy||(!data&&!failed)} drift={drift}/>;
  const expected=Math.round(Math.max(0,orderTotal(order)-order.paid)*100)/100;
  const billed=data&&data.productCharge!=null&&['sender','receiver'].includes(data.paymentBy)?data.productCharge+(data.paymentBy==='receiver'?order.deliveryFee:0):null;
  const handler=data?.handler,marker=data?.marker;
  const done=['completed','delivered','returned','released','cancelled','canceled'].includes(data?.status||'');
- return <section className="trace" aria-label="تتبّع الشحنة" aria-busy={busy}>
+ return <>{delayed&&messages}<section className="trace" aria-label="تتبّع الشحنة" aria-busy={busy}>
   <header><Truck size={19}/><strong>درب السبيل</strong><bdi>#{order.shipmentReference}</bdi><button type="button" disabled={busy} aria-label="تحديث التتبع" onClick={()=>refresh(n=>n+1)}><RefreshCw className={busy?'spin':''} size={17}/></button></header>
   {busy&&<p role="status">نتحقق من آخر حركة للشحنة…</p>}
   {failed&&<p role="alert">تعذّر جلب موقع الشحنة ورقم المسؤول. جرّب التحديث.</p>}
@@ -62,5 +67,5 @@ export default function ParcelTrace({order,sync,busyAction}:{order:Order;sync:()
    <ol>{data.rows.map((r,i)=><li key={i}><strong>{r.label}</strong><time>{stamp(r.at)}</time></li>)}</ol></details>}
   </>}
   {(failed||data&&!data.rows.length)&&<CarrierHistory order={order}/>}
- </section>
+ </section>{!delayed&&messages}</>
 }

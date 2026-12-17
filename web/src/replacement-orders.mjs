@@ -22,18 +22,19 @@ function basketKey(order) {
 
 export function buildReplacementSuggestions(orders) {
   const pending = new Map();
+  const linked=new Set(orders.filter(o=>!o.deletedAt).map(o=>o.replacementOfId).filter(Boolean));
   const cancelled = [];
   for (const order of orders) {
     if (order.deletedAt || order.carrierDeletedAt) continue;
     if (order.status === 'cancelled') {
-      if (!order.darbStatus || ['cancelled','canceled'].includes(order.darbStatus)) cancelled.push(order);
+      if (!linked.has(order.id)&&(!order.darbStatus || ['cancelled','canceled'].includes(order.darbStatus))) cancelled.push(order);
       continue;
     }
     const existingShipment = Boolean(text(order.shipmentReference));
     const pendingCarrier = order.status === 'confirmed' && order.darbStatus === 'pending' && existingShipment;
     const waitingToSend = order.status === 'attention' && order.readyToRetry === true &&
       !existingShipment && !order.shippingError && !order.shipmentId;
-    if (!pendingCarrier && !waitingToSend) continue;
+    if ((!pendingCarrier && !waitingToSend)||order.paymentReview||order.replacementOfId||order.shippingError) continue;
     const key = basketKey(order);
     if (!key) continue;
     const group = pending.get(key) || [];
@@ -53,7 +54,7 @@ export function buildReplacementSuggestions(orders) {
       .sort((left, right) => Number(left.existingShipment) - Number(right.existingShipment) ||
         Number(right.sameCity) - Number(left.sameCity) ||
         time(left.order.createdAt) - time(right.order.createdAt) || left.order.id.localeCompare(right.order.id));
-    suggestions.set(source.id, candidates.slice(0, 5));
+    suggestions.set(source.id, candidates);
   }
   return suggestions;
 }

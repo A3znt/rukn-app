@@ -22,3 +22,12 @@ test('No payment demands when settled, under review, cancelled or returning',()=
 test('Darb stages distinguish physical return, release, delivery and unknown codes',()=>{
  for(const [darbStatus,stage] of Object.entries({returning:'returning',released:'released',completed:'delivered',outForDelivery:'on_way',unmapped:'attention'}))assert.equal(stageOf({...order,darbStatus}),stage);
 });
+
+test('Only a verified delivery driver is shared in a delayed reply',()=>{
+ const phone='0910000000';
+ const reply=role=>messageFor(order,'status',{status:'delayed',handler:{role,phone}});
+ assert.ok(reply('مندوب التوصيل').includes(phone));
+ assert.ok(!reply('مسؤول الشحنة').includes(phone));
+ assert.ok(!reply('منسّق الرحلات').includes(phone));
+ assert.ok(!messageFor(order).includes('undefined'));
+});

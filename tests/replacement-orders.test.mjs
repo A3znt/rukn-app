@@ -66,3 +66,9 @@ test('a conflicting carrier record never suggests reusing a shipment',()=>{
     assert.equal(buildActionQueue(rows).some(x=>x.kind.startsWith('replacement')),false);
   }
 });
+
+test('All matching parcels are searchable except disputed or already replaced orders',()=>{
+ const items=Array.from({length:8},(_,i)=>ready('item'+i));
+ assert.equal(ids(buildReplacementSuggestions([cancelled,...items,ready('review',{paymentReview:true})])).length,8);
+ assert.equal(buildReplacementSuggestions([cancelled,...items,order('new',{replacementOfId:cancelled.id})]).size,0);
+});

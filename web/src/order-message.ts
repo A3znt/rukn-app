@@ -17,7 +17,12 @@ const line:Record<ReturnType<typeof displayStage>,string>={
  attention:'نراجع بيانات طلبك حاليًا وسنوافيك بالتحديث.'
 };
 const price=(value:number)=>Number(value.toFixed(2))+' د.ل';
-export function messageFor(o:Order,kind:'status'|'address'|'team'='status'){
+export type ContactTrace={status:string;handler:{role:string;phone:string}|null};
+export function driverPhone(trace?:ContactTrace){
+ const h=trace?.handler;
+ return h?.role==='مندوب التوصيل'&&/^09[1-4]\d{7}$/.test(h.phone)?h.phone:'';
+}
+export function messageFor(o:Order,kind:'status'|'address'|'team'='status',trace?:ContactTrace){
  const stage=displayStage(o);
  const codes=['طلب ركن '+orderNumber(o),o.shipmentReference&&!o.carrierDeletedAt?'درب السبيل '+o.shipmentReference:''].filter(Boolean).join(' · ');
  const place=[...new Set([o.city,o.area,o.address].filter(Boolean))].join('، ');
@@ -27,6 +32,15 @@ export function messageFor(o:Order,kind:'status'|'address'|'team'='status'){
  if(kind==='team')return [codes,stageNames[stage]+' · '+o.city,items,'المتابعة مع '+(o.agentName||o.createdByName||'الإدارة'),
   active&&!o.paymentReview?'المتبقي في ركن '+price(due):'',o.paymentReview?'يلزم مطابقة التحصيل مع المندوب':'',
   ['postponed','delivery_failed','cancelled','returned'].includes(stage)&&o.carrierReason?'السبب المسجّل: '+o.carrierReason:''].filter(Boolean).join('\n');
+ if(stage==='postponed'&&kind==='status'){
+  const phone=driverPhone(trace);
+  return ['السلام عليكم '+o.customer+'، معاك ركن للأثاث.',codes,
+   'تأجّل توصيل طلبك'+(o.city?' في '+o.city:'')+'.',
+   o.paymentReview?'جاري مطابقة الدفعة مع شركة التوصيل.':'الإجمالي شامل التوصيل: '+price(total)+(due?' · المتبقي: '+price(due):' · تم سداد كامل المبلغ.'),
+   phone?'للتنسيق مع مندوب التوصيل اتصل على '+phone+'.':'',
+   'شن الوقت المناسب لاستلام طلبك؟ ردّ علينا بالموعد وأكّد لنا العنوان، ولو تواصلت مع المندوب بلّغنا بالنتيجة.',
+   'شكرًا لتعاونك معنا.'].filter(Boolean).join('\n');
+ }
  return ['السلام عليكم '+o.customer+'، معاك ركن للأثاث.',codes,'',
  kind==='address'?'يرجى تأكيد عنوان التوصيل وأقرب نقطة دالة ووقت الاستلام المناسب.':line[stage],
  kind==='address'||active?'العنوان: '+place:'',
