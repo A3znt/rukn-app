@@ -46,7 +46,7 @@ test('standalone web app colors match browser theme and refresh offline cache', 
   assert.equal(manifest.short_name, 'ركن');
   assert.match(html, /name="theme-color" content="#5b4337"/);
   assert.match(html, /<title>ركن/);
-  assert.match(worker, /rukn-static-v10/);
+  assert.match(worker, /rukn-static-v11/);
   assert.equal(manifest.dir, 'rtl');
 });
 

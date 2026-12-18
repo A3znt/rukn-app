@@ -13,6 +13,11 @@ const securityHeaders = {
 
 function staticResponse(request) {
   const path = new URL(request.url).pathname;
+  // A deployment can briefly serve different releases at different edges.
+  // Never let the browser persist the app shell as an immutable script or style.
+  if (path.startsWith('/assets/') && !assets[path]) {
+    return new Response('Asset not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
+  }
   const file = assets[path] || assets['/index.html'];
   if (!file) return new Response('Not found', { status: 404 });
   const bytes = Uint8Array.from(atob(file.data), (character) => character.charCodeAt(0));

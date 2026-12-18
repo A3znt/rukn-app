@@ -1,5 +1,10 @@
 /* Screen presentation only. Keep label and pick-sheet print styles independent. */
 @media screen {
+ .rukn-start a {text-underline-offset:5px}
+ @media (prefers-reduced-motion:no-preference) {
+  .rukn-start a {animation:rukn-retry 250ms 2s backwards}
+  @keyframes rukn-retry {from {opacity:0;visibility:hidden}}
+ }
  .app-shell{--paper:#f7f5f0;--umber:#33251f;--walnut:#553b2d;--rule:#e9e3d9;--lift:0 2px 4px #45311804,0 10px 25px -20px #4930163b;font-variant-numeric:tabular-nums}
  .app-shell .topbar{background:#fffefaed;backdrop-filter:blur(14px);border-bottom:1px solid var(--rule)}
  .app-shell .topbar .sync-time:not(.has-error):before{content:'';width:6px;height:6px;background:#44876d;border-radius:100%;display:inline-block;margin-inline-end:6px;vertical-align:middle}

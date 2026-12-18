@@ -1,4 +1,4 @@
-const CACHE = 'rukn-static-v10';
+const CACHE = 'rukn-static-v11';
 self.addEventListener('install', (event) => event.waitUntil(caches.open(CACHE).then((cache) => cache.add('/')).then(() => self.skipWaiting())));
 self.addEventListener('activate', (event) => event.waitUntil(Promise.all([
   caches.keys().then((keys) => Promise.all(keys.filter((key) => (key.startsWith('daftar-static-') || key.startsWith('rukn-static-')) && key !== CACHE).map((key) => caches.delete(key)))),
@@ -12,13 +12,20 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(fetch(request).catch(() => caches.match('/')));
     return;
   }
-  event.respondWith(caches.open(CACHE).then(async (cache) => {
-    const saved = await cache.match(request);
-    if (saved) return saved;
-    const response = await fetch(request);
-    if (response.ok) await cache.put(request, response.clone());
+  event.respondWith((async () => {
+    const asset = url.pathname.startsWith('/assets/');
+    const usable = (response) => response?.ok && !response.headers.get('content-type')?.includes('text/html');
+    const cache = await caches.open(CACHE).catch(() => null);
+    const saved = await cache?.match(request).catch(() => null);
+    if (usable(saved)) return saved;
+    let response = await fetch(request);
+    if (asset && (response.status === 404 || (response.ok && !usable(response)))) {
+      response = await fetch(request, { cache: 'reload' });
+    }
+    // A storage quota failure must never prevent the app from opening.
+    if (cache && usable(response)) await cache.put(request, response.clone()).catch(() => {});
     return response;
-  }));
+  })());
 });
 self.addEventListener('push', (event) => {
   let message = {};
