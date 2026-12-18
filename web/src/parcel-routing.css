@@ -1,0 +1,165 @@
+#parcel-matches {
+  --routing-border: #e8dece;
+  --routing-ink: #513723;
+  scroll-margin-top: 12px;
+  color: var(--routing-ink);
+  overflow-wrap: anywhere;
+}
+#parcel-matches h3, #parcel-matches .routing-customer small,
+#parcel-matches .routing-open, #parcel-matches .routing-verify,
+#parcel-matches summary, #parcel-matches .routing-note {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+#parcel-matches svg { flex: none }
+#parcel-matches > p, #parcel-matches details p {
+  color: #6b5543;
+  line-height: 1.7;
+  font-size: 14px;
+  margin: 8px 0 12px;
+}
+#parcel-matches nav {
+  display: grid;
+  grid-template-columns: .72fr 1fr 1fr;
+  background: #f5efe7;
+  padding: 4px;
+  gap: 3px;
+  border-radius: 14px;
+}
+#parcel-matches nav button {
+  border: 0;
+  background: transparent;
+  color: var(--routing-ink);
+  padding: 6px 2px;
+  border-radius: 11px;
+  font-size: 13px;
+  font-weight: 600;
+  min-height: 42px;
+}
+#parcel-matches nav button[aria-pressed=true] {
+  background: var(--routing-ink);
+  color: #fffaf3;
+}
+#parcel-matches nav b {
+  display: inline-block;
+  min-width: 21px;
+  border-radius: 6px;
+  background: #b7996f35;
+  font: 600 12px/21px Arial, sans-serif;
+}
+#parcel-matches .routing-search { display: block; position: relative }
+#parcel-matches .routing-search input { padding-inline-start: 37px; min-width: 0 }
+#parcel-matches .routing-search svg {
+  position: absolute;
+  inset-inline-start: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #8b6b47;
+  pointer-events: none;
+}
+#parcel-matches .routing-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  background: #fffdf9;
+  border: 1px solid var(--routing-border);
+  margin: 0 0 12px;
+  border-radius: 17px;
+  padding: 14px 12px 6px;
+}
+#parcel-matches .routing-customer {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+}
+#parcel-matches .routing-customer strong { display: block; font-size: 16px }
+#parcel-matches .routing-customer > span {
+  flex: none;
+  padding: 4px 9px;
+  color: #80521d;
+  background: #fbecd1;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+}
+#parcel-matches .routing-customer .is-local,
+#parcel-matches .verified, #parcel-matches .copy-button.copied {
+  background: #e3efe5;
+  color: #275338;
+}
+#parcel-matches .routing-codes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 4px;
+  border-radius: 12px;
+  padding: 10px 5px;
+  color: #6b503c;
+  background: #f7f1e9;
+  font-size: 13px;
+  text-align: center;
+}
+#parcel-matches .routing-codes bdi {
+  display: block;
+  margin: 4px auto 0;
+  font: 600 16px/1.3 Arial, sans-serif;
+  color: #3d2b21;
+  user-select: all;
+}
+#parcel-matches .routing-verify, #parcel-matches .routing-open,
+#parcel-matches .copy-button {
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 600;
+  min-height: 44px;
+  border-radius: 12px;
+  padding: 8px;
+}
+#parcel-matches .routing-verify, #parcel-matches .routing-open {
+  color: var(--routing-ink);
+  border: 1px solid #dccbb9;
+  background: #fff;
+}
+#parcel-matches .routing-open {
+  color: #795331;
+  background: transparent;
+  border: 0;
+  margin-inline: auto;
+}
+#parcel-matches .routing-note {
+  align-items: flex-start;
+  border-radius: 10px;
+  padding: 9px;
+  font-size: 14px;
+}
+#parcel-matches .routing-note svg { margin-top: 3px }
+#parcel-matches .routing-note:not(.verified) { background: #f8eddc }
+#parcel-matches .problem, #parcel-matches .copy-button.error { color: #953d25; background: #fff0eb }
+#parcel-matches summary {
+  justify-content: space-between;
+  list-style: none;
+  min-height: 42px;
+  border-top: 1px solid var(--routing-border);
+  font-size: 14px;
+  font-weight: 600;
+}
+#parcel-matches details[open] svg { transform: rotate(180deg) }
+#parcel-matches .routing-empty {
+  margin: 5px 0;
+  padding: 12px;
+  background: #faf6ed;
+  text-align: center;
+  border-radius: 12px;
+}
+#parcel-matches :is(button, input, summary):focus-visible {
+  outline: 2px solid #9a6a32;
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #parcel-matches nav button, #parcel-matches summary svg, #parcel-matches .routing-open {
+    transition: background .16s, color .16s, transform .16s;
+  }
+  #parcel-matches .routing-open:hover { background: #f7f1e9 }
+}

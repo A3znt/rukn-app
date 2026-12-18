@@ -88,3 +88,16 @@ test('redirect request uses both carrier references and excludes same customer a
   await assert.rejects(verifyRedirectPair(old,next,[old,next],o=>o.id===next.id?{...lookup(o),...patch}:lookup(o)));
  }
 });
+
+import {singleCodeInquiry} from '../shared/parcel-redirect.mjs';
+test('same city inquiry keeps one existing reference and omits all new recipient details',()=>{
+ const source={...cancelled,shipmentReference:'144800'};
+ const target=ready('next',{phone:'0911234567',customer:'تجربة'});
+ const inquiry=singleCodeInquiry(source,target);
+ assert.match(inquiry,/144800/);
+ assert.doesNotMatch(inquiry,/0911234567|تجربة/);
+ for(const patch of [{city:'بنغازي'},{previousShipmentReference:'1234'},{shipmentId:'pending'},{paymentReview:true},{quantity:2}]){
+   assert.equal(singleCodeInquiry(source,{...target,...patch}),'');
+ }
+ assert.equal(singleCodeInquiry({...source,paid:100},target),'');
+});

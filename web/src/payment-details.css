@@ -1,0 +1,201 @@
+/* Controls live inside narrow sliding panels, even on wide desktops. */
+.drawer .payment-details {
+  --pay-ink: #402e22;
+  --pay-muted: #745f4c;
+  --pay-rule: #ece2d6;
+  container-type: inline-size;
+  color: var(--pay-ink);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.drawer .payment-details h3 {
+  gap: 7px;
+  margin: 0 0 12px;
+  font-size: 17px;
+  scroll-margin-top: 14px;
+}
+
+.drawer .payment-details .payment-state {
+  font-size: 12px;
+  background: #f4ebdc;
+  color: #725026;
+}
+
+.drawer .payment-details .pay-totals {
+  margin: 0;
+  gap: 12px 0;
+  padding: 15px 6px;
+  background: linear-gradient(115deg, #59402f, #37261d 85%);
+  border-radius: 15px;
+}
+
+.drawer .payment-details .pay-totals span {
+  display: grid;
+  align-content: space-between;
+  gap: 4px;
+  border-radius: 0;
+  padding: 0 5px;
+  background: transparent;
+  color: #ead9ca;
+  font-size: 12px;
+}
+
+.drawer .payment-details .pay-totals span + span { border-inline-start: 1px solid #ffffff26; }
+.drawer .payment-details .pay-totals b { color: #fffcf7; font-size: 16px; }
+.drawer .payment-details .pay-totals span:last-of-type b { color: #f9d89e; }
+
+.drawer .payment-details progress {
+  grid-column: 1/-1;
+  margin: 0 10px;
+  width: calc(100% - 20px);
+  border: 0;
+  height: 5px;
+  border-radius: 8px;
+  background: #79604d;
+  overflow: hidden;
+  appearance: none;
+}
+
+.drawer .payment-details progress::-webkit-progress-bar { background: #79604d; }
+.drawer .payment-details progress::-webkit-progress-value { background: #e2bc80; }
+.drawer .payment-details progress::-moz-progress-bar { background: #e2bc80; }
+
+.payment-details .payment-costs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  justify-content: space-between;
+  margin-block: 12px;
+  color: var(--pay-muted);
+  font-size: 13px;
+}
+
+.payment-details .payment-costs b { color: var(--pay-ink); }
+.payment-details [role="alert"] { font-size: 14px; line-height: 1.65; margin: 10px 0; }
+.payment-details > .copy-button { width: 100%; }
+.payment-details .copy-button, .rukn-transfer .transfer-actions .copy-button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 8px 10px;
+  border: 1px solid #e7d9c7;
+  border-radius: 11px;
+  background: #fffcf7;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: #6b4826;
+}
+
+.payment-details .copy-button.copied, .rukn-transfer .transfer-actions .copy-button.copied {
+  background: #ebf4ee;
+  color: #284f38;
+}
+
+.drawer details.rukn-transfer, .drawer .payment-details .payment-history {
+  margin: 12px 0 0;
+  border: 0;
+  border-top: 1px solid #ece2d6;
+  padding: 0;
+}
+
+.rukn-transfer summary, .payment-details .payment-history summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 46px;
+  cursor: pointer;
+  color: #503622;
+  font-size: 15px;
+  list-style: none;
+}
+
+.rukn-transfer summary::-webkit-details-marker,
+.payment-details .payment-history summary::-webkit-details-marker { display: none; }
+
+.rukn-transfer summary svg:last-child, .payment-details .payment-history summary svg:last-child {
+  margin-inline-start: auto;
+  flex-shrink: 0;
+}
+
+.rukn-transfer[open] summary svg:last-child,
+.payment-details .payment-history[open] summary svg:last-child { transform: rotate(180deg); }
+
+.rukn-transfer dl {
+  display: grid;
+  gap: 7px;
+  padding: 12px;
+  margin: 0 0 10px;
+  border-radius: 12px;
+  background: #faf6f0;
+  font-size: 14px;
+}
+
+.rukn-transfer dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; }
+.rukn-transfer dt { color: #725a45; }
+.rukn-transfer dd { margin: 0; overflow-wrap: anywhere; font-weight: 600; }
+.rukn-transfer .transfer-actions .copy-button { flex: 1 1 130px; }
+.rukn-transfer > small { font-size: 13px; line-height: 1.6; color: #735b47; }
+.drawer .payment-details .pay-entry {
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--pay-rule);
+  gap: 8px;
+}
+
+.drawer .payment-details .edit-reversal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: 0;
+  border-radius: 10px;
+  background: #fbf4eb;
+  color: #7d4630;
+  min-height: 40px;
+  padding: 7px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.drawer .payment-details .edit-reversal[aria-pressed=true] { background: #f4e5d8; }
+.drawer .payment-details .pay-entry :is(label,input,select) { min-width: 0; font-size: 14px; }
+.drawer .payment-details .pay-entry input { direction: ltr; text-align: right; font-size: 16px; }
+.drawer .payment-details .pay-entry small { color: var(--pay-muted); font-size: 13px; margin: 0; }
+.drawer .payment-details .pay-entry small[role=status] { color: var(--pay-ink); font-weight: 600; }
+.drawer .payment-details .pay-entry input[aria-invalid=true] { border-color: #a35230; }
+.drawer .payment-details .pay-mode { font-size: 14px; font-weight: 600; padding: 8px; }
+.drawer .payment-details .pay-entry .btn { min-height: 44px; }
+.payment-details .payment-history summary b {
+  padding: 2px 8px;
+  border-radius: 8px;
+  color: #755334;
+  background: #f4ecdf;
+  font-size: 13px;
+}
+
+.payment-details .payment-history ol { margin: 0; padding: 0; list-style: none; }
+.payment-details .payment-history li { padding-block: 10px; }
+.payment-details .payment-history li + li { border-top: 1px solid var(--pay-rule); }
+.payment-details .payment-history li > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 3px 9px;
+  font-size: 13px;
+  color: var(--pay-muted);
+}
+
+.payment-details .payment-history li strong { font-size: 15px; color: var(--pay-ink); }
+.payment-details .payment-history .reversal strong { color: #9a4421; }
+.payment-details .payment-history li > div + div { margin-top: 4px; }
+
+@container (max-width: 300px) {
+  .drawer .payment-details .pay-entry { grid-template-columns: minmax(0, 1fr); }
+  .drawer .payment-details .pay-totals { padding-inline: 2px; }
+  .drawer .payment-details .pay-totals span { padding-inline: 3px; }
+  .drawer .payment-details .pay-totals b { font-size: 14px; }
+}

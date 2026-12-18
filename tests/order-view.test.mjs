@@ -114,3 +114,14 @@ test('inclusive Tripoli dates and actionable tasks exclude unrelated orders',()=
  assert.equal(taskMatches(due,'due',Date.parse('2026-12-14T09:59:59Z')),false);
  assert.equal(taskMatches(due,'due',Date.parse('2026-12-14T10:00:00Z')),true);
 });
+
+test('date drill-down matches chart in Tripoli and value excludes carrier-closed or unresolved orders',()=>{
+ const today=new Date('2026-12-18T12:00:00Z');
+ const rows=['pending','completed','released','returning','cancelled','unknown'].map((darbStatus,i)=>({
+   ...makeOrder('0'+i,'2026-12-17T23:00:00Z',100),status:'confirmed',darbStatus,
+ }));
+ const day=weeklyOrderActivity(rows,today)[6];
+ assert.equal(day.date,'2026-12-18');
+ assert.equal(narrowOrders(rows,{...blankScope,from:day.date,to:day.date}).length,day.count);
+ assert.equal(dashboardMetrics(rows).revenue,220);
+});

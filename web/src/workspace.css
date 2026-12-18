@@ -1,0 +1,196 @@
+/* Screen presentation only. Keep label and pick-sheet print styles independent. */
+@media screen {
+ .app-shell{--paper:#f7f5f0;--umber:#33251f;--walnut:#553b2d;--rule:#e9e3d9;--lift:0 2px 4px #45311804,0 10px 25px -20px #4930163b;font-variant-numeric:tabular-nums}
+ .app-shell .topbar{background:#fffefaed;backdrop-filter:blur(14px);border-bottom:1px solid var(--rule)}
+ .app-shell .topbar .sync-time:not(.has-error):before{content:'';width:6px;height:6px;background:#44876d;border-radius:100%;display:inline-block;margin-inline-end:6px;vertical-align:middle}
+ .app-shell .main .content{padding-bottom:110px}
+ .app-shell .daily-overview .hero{background:radial-gradient(ellipse at 14% 89%,#6b4934 0%,#473022 45%,#35251f 90%);border:1px solid #443025;border-radius:22px;position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:stretch;flex-direction:column;justify-content:space-between;gap:14px;padding:22px 25px 16px}
+ .app-shell .daily-overview .hero:before,.app-shell .daily-overview .hero:after{display:none}
+ .studio-mark{pointer-events:none;position:absolute;left:2%;top:3%;height:70%;width:45%;z-index:-1}
+ .app-shell .daily-overview .hero .hero-copy{display:flex;align-items:start;flex-direction:column;max-width:57%;gap:6px}
+ .app-shell .daily-overview .hero-copy h1{color:#fffaf1;font-weight:700;line-height:1.35;font-size:clamp(24px,2.1vw,34px);margin:0}
+ .app-shell .daily-overview .hero-copy p{font-size:14px;color:#efdfcc;margin:0}
+ .app-shell .daily-overview .hero .work-date{margin:0;font-size:13px}
+ .app-shell .daily-overview .hero-copy .btn.light{background:#f6daa6;min-height:42px;padding:8px 17px;margin:7px 0 0;display:flex;gap:9px;width:fit-content;font-size:15px}
+ .app-shell .daily-overview .hero .hero-summary{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:0;width:100%;padding:8px 0 0;background:none;box-shadow:none;border:0;border-radius:0;border-top:1px solid #e9c59044;min-width:0}
+ .app-shell .daily-overview .hero-summary button{border:0;display:flex;align-items:center;justify-content:space-between;min-width:0;min-height:37px;background:none;padding:0 6px;gap:9px;color:#fff5e8}
+ .app-shell .daily-overview .hero-summary button+button{border-inline-start:1px solid #e9c59033;padding-inline-start:16px}
+ .app-shell .daily-overview .hero-summary button:first-child{padding-inline-end:16px}
+ .app-shell .daily-overview .hero-summary button strong{margin-inline-start:auto;font-size:23px}
+ .app-shell .daily-overview .hero-summary button svg{display:block;color:#e9c590}
+ .app-shell .daily-overview .week-card{border-radius:22px;display:flex;flex-direction:column;justify-content:space-between;gap:10px;box-shadow:var(--lift);padding:19px 20px}
+ .app-shell .daily-overview .week-card h2{font-size:18px}
+ .app-shell .daily-overview .week-bars{background:repeating-linear-gradient(0deg,transparent 0px,transparent 31px,#96774712 32px);background-clip:content-box}
+ .app-shell .daily-overview .week-bars button{border:0;border-radius:12px;gap:4px;min-width:0;color:var(--walnut)}
+ .app-shell .daily-overview .week-bars button[aria-pressed=true]{background:#f7ebd8;box-shadow:inset 0 0 0 1px #d4b88a}
+ .app-shell .daily-overview .week-card footer{color:#796754;font-size:13px;margin:0;min-height:26px}
+ .week-card footer .inspect-day{color:var(--walnut);font-weight:700;text-decoration:underline;text-underline-offset:4px}
+ .app-shell .daily-overview .status-shortcut{border-radius:17px;box-shadow:var(--lift);background:#fff;gap:8px;padding:15px}
+ .app-shell .daily-overview .status-shortcut span{gap:9px;font-weight:600}
+ .app-shell .daily-overview .status-shortcut span svg{background:#f6ecde;border-radius:12px;box-sizing:content-box;padding:9px}
+ .app-shell .status-shortcut.status-shortcut-delivered span svg{background:#e4f1e8}
+ .app-shell .status-shortcut.status-shortcut-postponed span svg{background:#fff0d3;color:#a45917}
+ .app-shell .daily-overview .status-shortcut strong{font-size:25px}
+ .app-shell .daily-overview .desk-link{display:flex;align-items:center;gap:10px;padding:11px 16px;font-size:15px;min-height:46px;border-radius:14px;background:#f2e6d5}
+ .app-shell .daily-overview .desk-link b{background:#644432;color:white;border-radius:22px;padding:1px 10px;line-height:1.6}
+ .app-shell .daily-overview .desk-link svg:last-child{margin-inline-start:auto}
+ .app-shell .content .review-desk{border-radius:20px;border-color:var(--rule);padding:17px;box-shadow:var(--lift);margin:16px 0}
+ .app-shell .review-tabs button{border-radius:13px;background:#f8f5ef;box-shadow:none}
+ .app-shell .review-tabs button[aria-expanded=true]{background:#f3e3cc;color:var(--umber)}
+ .app-shell .content .notice{margin:14px 0;padding:12px 16px;border-radius:16px}
+ .app-shell .orders-head h1{display:flex;gap:9px;align-items:center}
+ .app-shell .orders-head .density-switch{display:flex;align-items:center;justify-content:center;gap:8px;margin-inline-start:auto;min-height:43px;min-width:43px;color:#60442f;background:white;border:1px solid var(--rule);border-radius:13px;font-weight:600;padding:7px 13px;font-size:14px}
+ .app-shell .orders-head .density-switch[aria-pressed=true]{background:#f1e3cd;border-color:#dabc90}
+ .app-shell .order-hub>.search:focus-within{outline:2px solid #ae8554;outline-offset:1px}
+ .app-shell .order-hub>.search input:focus{outline:none}
+ .order-hub .search kbd,.order-hub .search button{display:flex;align-items:center;justify-content:center;padding:4px 8px;color:#795e48;font:500 12px Arial,sans-serif;background:#faf6ef;border:1px solid #eadfce;white-space:nowrap;border-radius:7px}
+ .order-hub .search input::-webkit-search-cancel-button{display:none}
+ .app-shell .order-hub .desk{display:block}
+ .app-shell .order-hub .desk>.work-tools{margin:0;padding:0;background:#fffcf8;border:1px solid var(--rule);border-radius:14px}
+ .app-shell .order-hub .desk>.work-tools>summary{display:flex;gap:9px;align-items:center;padding:9px 14px;justify-content:start;min-height:44px;color:#5c4433;cursor:pointer;list-style:none;font-weight:600}
+ .work-tools>summary small{font-size:13px;color:#715e4f;font-weight:400}
+ .work-tools>summary svg:last-child{margin-inline-start:auto}
+ .work-tools[open]>summary svg:last-child{transform:rotate(180deg)}
+ .work-tools-body{padding:9px 13px 13px}
+ .app-shell .order-hub .desk .desk-applied{margin:9px 0 0;padding:4px 12px}
+ .app-shell .order-hub .order-list .pc-head{background:#ede6da;color:#604836}
+ .app-shell .order-hub .order-list .order-row .pc-id b{letter-spacing:.045em;color:#80501e}
+ .app-shell .order-hub .stage-picker button{box-shadow:none;border-radius:11px;font-weight:600;gap:7px}
+ .app-shell .order-hub .stage-picker button.selected{background:#483126;color:#fff}
+ .app-shell .order-hub .stage-picker button small{background:#f1e9df;color:#645141;border-radius:7px;padding:2px 5px}
+ .app-shell .order-hub .stage-picker button.selected small{background:#ffffff26;color:#fff}
+ .app-shell .order-list .order-row .status-on_way{color:#29584f;background:#e0f0ec}
+ .app-shell .order-list .order-row .status-cancelled{color:#943e30;background:#fae6df}
+ .app-shell .order-list .order-row .status-postponed{color:#844608;background:#fff0d3}
+ .app-shell .order-list .order-row .status-delivered{color:#205332;background:#dcf0e2}
+ .app-shell .drawer .drawer-head{box-shadow:0 3px 10px #42230b05}
+ .app-shell .drawer .drawer-footer{box-shadow:0 -6px 25px -14px #69472e26}
+ .app-shell .drawer .drawer-body{overscroll-behavior-y:contain;scroll-padding-top:20px}
+}
+
+@media screen and (min-width:901px){
+ .app-shell #workspace-menu.sidebar{color:#f7eedf;background:linear-gradient(176deg,#3a2a21,#2b211c);border:0;box-shadow:-4px 0 20px #45261608}
+ .app-shell #workspace-menu .sidebar-brand{padding:24px 22px;gap:14px}
+ .app-shell #workspace-menu .sidebar-brand .brand-mark{background:#fdf5e9;border-color:#fdf5e9;box-shadow:none;border-radius:16px}
+ .app-shell #workspace-menu :is(.sidebar-brand strong,.sidebar-user strong,.workspace-label span){color:#ffefda}
+ .app-shell #workspace-menu :is(.sidebar-brand small,.sidebar-user small,.side-nav .nav-group p,.workspace-label){color:#d6bfa4}
+ .app-shell #workspace-menu .workspace-label{background:none;border:0;border-bottom:1px solid #ffffff21;border-radius:0;padding:0 5px 15px}
+ .app-shell #workspace-menu .nav-group{border-color:#ffffff1f}
+ .app-shell #workspace-menu .nav-group button{color:#f7ede0;background:transparent;border:0;box-shadow:none;height:48px;gap:12px;border-radius:13px}
+ .app-shell #workspace-menu .nav-group button .nav-glyph{width:24px;flex:0 0 24px;background:none;color:#d9bd9e}
+ .app-shell #workspace-menu .nav-group button b{background:#fff1dd1c;color:#ffe7c9;padding:2px 7px}
+ .app-shell #workspace-menu .side-nav button:hover{background:#ffffff0e}
+ .app-shell #workspace-menu .side-nav button.active{background:#f1d7ad;color:#35261d}
+ .app-shell #workspace-menu .side-nav button.active svg{color:#654730}
+ .app-shell #workspace-menu .side-nav button.active b{color:#fff2d6;background:#513827}
+ .app-shell #workspace-menu .sidebar-bottom,.app-shell #workspace-menu .sidebar-user{border-color:#ffffff20;background:none}
+ .app-shell #workspace-menu .sidebar-user button{color:#efd5ae}
+ .app-shell #workspace-menu .sidebar-tip{display:none}
+}
+@media screen and (min-width:761px){
+ .app-shell .order-hub .order-list .order-row .pc-cell b{font-size:15px}
+ .app-shell[data-density=dense] .main .order-hub .order-list .order-row{padding-block:6px}
+ .app-shell[data-density=dense] .main .order-hub .order-row :is(.pc-cell,.money-cell,.order-customer>span:last-child){line-height:1.35;gap:1px}
+ .app-shell .order-hub .stage-picker button{padding:0 10px}
+ .app-shell .order-hub .advanced[open]{margin-top:0}
+}
+@media screen and (max-width:1024px){
+ .app-shell .daily-overview .hero{margin-bottom:12px}
+ .app-shell .daily-overview .hero .hero-copy{max-width:55%}
+ .app-shell .daily-overview .desk-link{margin:12px 0}
+}
+@media screen and (max-width:760px){
+ .app-shell .orders-head .density-switch{padding:7px}
+ .orders-head .density-switch span,.order-hub .search kbd{display:none}
+ .app-shell .daily-overview .hero{padding:17px 16px 10px;gap:12px}
+ .app-shell .daily-overview .hero-copy h1{font-size:22px}
+ .app-shell .daily-overview .hero-copy p{font-size:13px;line-height:1.6}
+ .app-shell .daily-overview .hero .hero-copy{max-width:59%;gap:3px}
+ .app-shell .daily-overview .hero-copy .btn.light{font-size:14px;padding:6px 12px;min-height:39px}
+ .app-shell .daily-overview .hero-copy .btn.light svg:last-child{display:none}
+ .app-shell .hero .studio-mark{width:42%;height:69%;left:1%}
+ .app-shell .daily-overview .hero .hero-summary button{padding:0 6px;gap:4px}
+ .app-shell .daily-overview .hero .hero-summary button span{font-size:13px}
+ .app-shell .daily-overview .status-shortcuts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+ .app-shell .daily-overview .status-shortcuts .status-shortcut{padding:12px 9px;gap:3px}
+ .app-shell .daily-overview .status-shortcut span{font-size:13px;gap:6px}
+ .app-shell .daily-overview .status-shortcut span svg{padding:6px;border-radius:9px}
+ .app-shell .daily-overview .status-shortcut strong{font-size:21px}
+ .app-shell .daily-overview .week-card{padding:15px;gap:8px}
+ .app-shell .daily-overview .week-card .week-bars svg{height:73px}
+ .app-shell .main .order-hub .desk .work-tools{margin:10px 0 4px}
+ .app-shell .main .order-hub .desk .work-tools summary{font-size:14px}
+ .app-shell .main .order-hub .desk .work-tools .desk-shortcuts{grid-template-columns:1fr 1fr}
+ .app-shell .order-hub .order-row .order-customer strong{font-size:16px;color:#37281f}
+ .app-shell .order-hub .order-row .order-customer .order-id-line{background:#f7efe4;border-radius:8px;padding:3px 8px;justify-self:end}
+ .app-shell .order-hub .order-row .order-customer .order-meta{font-size:13px;line-height:1.6;padding-bottom:7px;border-bottom:1px solid var(--rule)}
+ .app-shell .order-hub .order-row .order-customer .order-location{color:#624929;font-weight:600}
+ .app-shell[data-density=dense] .order-hub .order-list .order-row{padding-block:9px;gap:3px}
+ .app-shell[data-density=dense] .order-hub .order-row .order-customer>span:last-child{gap:2px}
+ .app-shell[data-density=dense] .order-hub .order-row .order-customer .order-meta{display:none}
+ .app-shell .bottom-tabs{box-shadow:0 -6px 20px #3d271516;background:#fffefbfa;backdrop-filter:blur(15px)}
+}
+@media screen and (max-width:365px){
+ .app-shell .daily-overview .status-shortcut span svg,.work-tools>summary small{display:none}
+ .app-shell .daily-overview .hero .work-date{font-size:11px}
+ .app-shell .order-hub .stage-picker button{padding-inline:8px}
+}
+@media screen and (prefers-reduced-motion:no-preference){
+ .app-shell .main .studio-mark{animation:rk-arrive .56s cubic-bezier(.2,.64,.28,1) both}
+ .app-shell .main .studio-mark .olive{transform-origin:107px 86px;animation:rk-leaf 5s ease-in-out 2}
+ .app-shell .main :is(.work-tools[open]>.work-tools-body,.review-list,.desk-applied,.task-list){animation:rk-arrive .24s ease both}
+ .app-shell :is(.side-nav button,.status-shortcut,.stage-picker button,.week-bars button,.density-switch,.bottom-tabs button){transition:background-color .18s,color .18s,box-shadow .2s,transform .2s}
+ .app-shell :is(.status-shortcut,.bottom-tabs button,.stage-picker button,.density-switch):active{transform:scale(.97)}
+ @keyframes rk-arrive{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+ @keyframes rk-leaf{0%,100%{transform:rotate(0deg)}50%{transform:rotate(3deg)}}
+}
+@media screen and (hover:hover) and (prefers-reduced-motion:no-preference){
+ .app-shell .daily-overview .status-shortcut:hover{transform:translateY(-2px);box-shadow:0 6px 13px #3f2d1910;border-color:#d4bc98}
+ .app-shell .week-bars button:hover{transform:translateY(-2px)}
+}
+
+@media screen{
+ .app-shell .live-desk{display:grid;gap:16px;margin:18px 0;grid-template-columns:minmax(0,1.55fr) minmax(275px,1fr)}
+ .live-desk .panel{padding:0 18px 10px}
+ .live-desk header,.live-desk button{display:flex;align-items:center;gap:10px}
+ .live-desk header{min-height:64px;justify-content:space-between}
+ .live-desk header h2{margin:0;font-size:17px}
+ .live-desk button{color:var(--walnut);background:none;min-height:42px;border:0;font-size:14px;font-weight:600;padding:0}
+ .live-desk :is(.city-orders,.recent-order){width:100%;padding:11px 4px;border-top:1px solid var(--rule);text-align:start}
+ .live-desk .recent-order bdi{color:#855e32;min-width:56px}
+ .live-desk .recent-order span:not(.status){display:grid;min-width:0;gap:4px}
+ .live-desk .recent-order strong,.live-desk .recent-order small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .live-desk .recent-order small{color:var(--sub);font-size:12px;font-weight:500}
+ .live-desk .recent-order .status{margin-inline-start:auto;flex-shrink:0}
+ .live-desk .recent-order>svg{flex-shrink:0;color:#987141}
+ .live-desk .city-orders{display:grid;grid-template-columns:1fr auto;gap:6px}
+ .live-desk progress{grid-column:1/-1;width:100%;height:6px;border:0;border-radius:8px;overflow:hidden;accent-color:#a07641}
+ .live-desk progress::-webkit-progress-bar{background:#f2e9df}
+ .live-desk progress::-webkit-progress-value{background:#b6874e;border-radius:8px}
+ .live-desk .desk-settings{margin-top:10px}
+ .live-desk button:hover{color:#985f20;background:#fdf9f3}
+ .app-shell .main .detail-drawer .drawer-footer.stacked,.app-shell .detail-drawer .drawer-footer.stacked{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));padding:12px 15px calc(12px + env(safe-area-inset-bottom));align-items:stretch;justify-content:stretch}
+ .app-shell .detail-drawer .drawer-footer.stacked .btn{min-width:0;min-height:46px;height:auto;line-height:1.45;padding:7px 10px;white-space:normal;font-size:14px}
+ .app-shell .detail-drawer .drawer-footer.stacked button:first-child{background:#513627;color:#fff;border-color:#513627}
+ .app-shell .detail-drawer .drawer-footer.stacked button:not(:first-child){color:#9e432e;border-color:#ead6ce}
+ .app-shell .main .order-hub .desk>.work-tools>summary svg:last-child{margin-inline-start:auto}
+ .app-shell .order-hub .work-tools-body :is(.desk-saved,.pick-desk){margin:8px 0 0}
+ .app-shell .order-hub .work-tools-body>details>summary{min-height:45px}
+ .app-shell .main .content .rhythm-inventory-quick{margin:0 0 6px}
+ .app-shell .sidebar .sidebar-user button:focus-visible,.app-shell .side-nav button:focus-visible{outline:2px solid #bf905b;outline-offset:2px}
+}
+@media screen and (min-width:901px){
+ .app-shell #workspace-menu .nav-group button:not(.active) svg{color:#d9bc99}
+ .app-shell #workspace-menu .nav-group button .nav-label{flex:1;text-align:right}
+}
+@media screen and (max-width:1000px){.app-shell .live-desk{grid-template-columns:minmax(0,1fr)}}
+@media screen and (max-width:560px){
+ .live-desk .panel{padding:0 12px 8px}
+ .live-desk .recent-order{gap:6px}
+ .live-desk .recent-order>svg{display:none}
+ .live-desk .recent-order .status{font-size:12px}
+ .live-desk .recent-order bdi{min-width:44px;font-size:12px}
+}
+@media screen and (prefers-reduced-motion:reduce){
+ .app-shell *, .app-shell *::after, .app-shell *::before{animation-duration:0.01ms!important;animation-iteration-count:1!important;animation-delay:0s!important;transition-duration:0.01ms!important;scroll-behavior:auto!important}
+}

@@ -35,7 +35,7 @@ export function buildReplacementSuggestions(orders) {
     const existingShipment = Boolean(text(order.shipmentReference));
     const pendingCarrier = order.status === 'confirmed' && order.darbStatus === 'pending' && existingShipment;
     const waitingToSend = order.status === 'attention' && order.readyToRetry === true &&
-      !existingShipment && !order.shippingError && !order.shipmentId;
+      !existingShipment && !order.shippingError && !order.shipmentId && !order.previousShipmentReference && !order.darbStatus;
     if ((!pendingCarrier && !waitingToSend)||order.paymentReview||order.replacementOfId||order.shippingError) continue;
     const key = basketKey(order);
     if (!key) continue;
@@ -62,6 +62,18 @@ export function buildReplacementSuggestions(orders) {
     suggestions.set(source.id, candidates);
   }
   return suggestions;
+}
+
+export function singleCodeInquiry(source,target){
+ const ref=String(source.shipmentReference||'').trim();
+ if(!ref||source.status!=='cancelled'||carrierStage(source.darbStatus)!=='cancelled'||
+    source.paid>0||source.paymentReview||source.commissionEarnedAt||source.commissionPaidAt||
+    !city(source.city)||city(source.city)!==city(target.city)||
+    !buildReplacementSuggestions([source,target]).get(source.id)?.some(m=>m.order.id===target.id&&!m.existingShipment))return '';
+ return ['السلام عليكم، معاكم ركن للأثاث.',
+   'الشحنة الملغاة رقم '+ref+' في '+text(source.city)+' عندنا لها مستلم آخر في نفس المدينة بنفس الأصناف والكميات.',
+   'هل يمكن إعادة تفعيل نفس الطرد وتغيير المستلم والعنوان ومبلغ التحصيل مع الإبقاء على الكود نفسه دون إنشاء شحنة جديدة؟',
+   'نرجو تأكيد الإمكانية أولًا، وعدم التسليم قبل اعتماد بيانات المستلم الجديد.'].join('\n');
 }
 
 export function redirectText(source,target){

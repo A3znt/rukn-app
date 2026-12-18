@@ -9,7 +9,7 @@ export function displayStage(order: Pick<Order,'status'> & Partial<Pick<Order,'d
 }
 
 export function dashboardMetrics(orders: readonly Order[]) {
-  const active = orders.filter((order) => !['cancelled', 'returned'].includes(order.status));
+  const active = orders.filter((order) => !['cancelled','returned','returning','released','attention','creating'].includes(displayStage(order)) && !['cancelled','returned'].includes(order.status));
   const revenue = active.reduce((sum, order) => sum + orderTotal(order), 0);
   const paid = active.reduce((sum, order) => sum + order.paid, 0);
   return {
@@ -83,7 +83,7 @@ export function filterOrders(orders: readonly Order[], status: 'all' | OrderStat
   });
 }
 
-export interface DayActivity { label: string; count: number }
+export interface DayActivity { label: string; count: number; date:string }
 
 /**
  * Return the previous seven local calendar days, including today.
@@ -97,6 +97,7 @@ export function weeklyOrderActivity(orders: readonly Pick<Order, 'createdAt'>[],
     const from=midnight-(6-index)*day, to=from+day;
     return {
       label: formatter.format(from),
+      date:new Date(from+shift).toISOString().slice(0,10),
       count: orders.reduce((total, order) => {
         const created = Date.parse(order.createdAt);
         return total + (Number.isFinite(created) && created >= from && created < to ? 1 : 0);

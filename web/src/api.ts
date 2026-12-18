@@ -121,7 +121,8 @@ export async function api<T>(action: string, data: Record<string, unknown> = {})
   const result = await requestJson('/api/orders', options);
   return result.data as T;
 }
-export function money(value: number): string { return `${new Intl.NumberFormat('ar-LY', { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(value)} د.ل`; }
+const currencyFormat=new Intl.NumberFormat('ar-LY', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+export function money(value: number): string { return currencyFormat.format(value)+' د.ل'; }
 export function orderTotal(order: Pick<Order, 'quantity' | 'unitPrice' | 'deliveryFee' | 'items'>): number {
   const subtotal = order.items?.length ? order.items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0) : order.quantity * order.unitPrice;
   return subtotal + order.deliveryFee;

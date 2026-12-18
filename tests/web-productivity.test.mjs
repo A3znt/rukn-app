@@ -10,7 +10,7 @@ test('copy stays on useful identifiers and contact details, not dashboard totals
   assert.match(main, /label="رقم الهاتف الأساسي" value=\{localPhone\(order\.phone\)\} copyable/);
   assert.match(main, /label="رقم التتبع"[^>]*copyable/);
   assert.doesNotMatch(main, /label="الإجمالي"[^>]*copyable/);
-  const metric = main.slice(main.indexOf('function Metric('), main.indexOf('function FlowStep('));
+  const metric = main.slice(main.indexOf('function Metric('), main.indexOf('function PageTitle('));
   assert.doesNotMatch(metric, /CopyButton/);
   assert.match(copy, /navigator\.clipboard\?\.writeText/);
   assert.match(copy, /event\.stopPropagation\(\)/);

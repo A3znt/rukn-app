@@ -11,7 +11,7 @@ test('Rukn loads its final presentation layer and preserves the overview data gu
   assert.match(main, /data-rukn-view=\{view\}/);
   const overview = main.split("{lastSyncedAt && view === 'overview' && <>")[1]
     ?.split("{lastSyncedAt && view === 'attention'")[0];
-  assert.match(overview ?? '', /تحتاج إجراء · \{actionQueue\.length\}/);
+  assert.match(overview ?? '', /تحتاج متابعة<\/span><b>\{actionQueue\.length\}/);
   assert.match(overview ?? '', /navigate\('attention'\)/);
 });
 

@@ -3,6 +3,7 @@ import {createPortal} from 'react-dom';
 import {AlarmClock,Bookmark,Boxes,ChevronDown,ChevronLeft,MessageSquareWarning,Printer,RefreshCw,Trash2,Wallet,X} from 'lucide-react';
 import {api,orderNumber,money,orderTotal,type Order} from './api';
 import {blankScope,codeList,rowCodes,taskMatches,displayStage,narrowOrders,type DisplayStage,type OrderSort} from './order-view';
+import {stageNames} from '../../shared/shipment-stage.mjs';
 import {needsPacking} from '../../shared/inventory.mjs';
 
 type View={scope:typeof blankScope;filter:DisplayStage|'all';sort:OrderSort};
@@ -91,12 +92,9 @@ export default function OrderDesk({orders,rows,view,apply,open,batch,filtered}:P
    </div>)}</section>)}
  </div>;
  return <div className="desk">
+  <details className="work-tools" open={batch||undefined}><summary><Boxes size={17}/> مهام الطلبات <small>التجهيز والتسوية والرسائل</small><ChevronDown size={16}/></summary><div className="work-tools-body">
   <div className="desk-shortcuts">{shortcuts.map(({key,title,icon:Icon})=><button key={key} aria-pressed={task===key} onClick={()=>apply(task===key?baseline:{...baseline,scope:{...blankScope,task:key}})}>
     <span><Icon size={17}/><strong>{orders.filter(o=>taskMatches(o,key)).length}</strong></span>{title}</button>)}</div>
-  {filtered&&<div className="desk-applied"><span>{shortcuts.find(s=>s.key===task)?.title||'نتائج مخصّصة'}{task==='balance'?' · '+money(due):''}</span><button onClick={()=>apply(baseline)}><X size={14}/>عرض الكل</button></div>}
-  {task==='balance'&&<small className="task-help">المتبقي حسب الدفعات المسجّلة في ركن للطلبات المسلّمة {batch?'المحددة':''}. طابقه مع كشف درب السبيل قبل التسوية.</small>}
-  {task==='sms'&&<small className="task-help">رسائل فشل إرسالها أو لم تتأكد حالتها. راجع سجل رِسالة قبل إعادة الإرسال.</small>}
-  {task==='due'&&<small className="task-help">طلبات مؤجلة أو تعذّر توصيلها وحان موعد الاتصال المسجّل بتوقيت ليبيا.</small>}
   <details className="desk-saved"><summary><Bookmark size={17}/>عروضي المحفوظة <b>{desk.views.length}</b><ChevronDown size={16}/></summary>
     <p>احفظ الحالة والفلاتر والترتيب على حسابك. نص البحث وأرقام الزبائن لا تُحفظ.</p>
     {desk.views.map(v=><div className="view-row" key={v.name}><button onClick={()=>apply(v)}>{v.name}<b>{narrowOrders(orders,v.scope).filter(o=>v.filter==='all'||displayStage(o)===v.filter).length}</b></button>
@@ -107,7 +105,7 @@ export default function OrderDesk({orders,rows,view,apply,open,batch,filtered}:P
     </form>
     {flash&&<small role="status">{flash}</small>}
   </details>
-  {error&&<div role="alert" className="desk-error">{error}<button onClick={()=>void run()} disabled={busy}>إعادة التحميل</button></div>}
+
   {list.length>0&&<details className="pick-desk"><summary><Boxes size={18}/>{batch?'تجهيز المحدد':'قائمة التجهيز'}<b>{list.length-remaining.length} / {list.length}</b><ChevronDown size={17}/></summary>
    <p>علاماتك خاصة بحسابك. تعديل الطلب يلغي علامته. التأشير لا يخصم من المخزون ولا يرسل شحنة.</p>
    <progress value={list.length-remaining.length} max={list.length} aria-label="تقدّم التجهيز"/>
@@ -115,6 +113,12 @@ export default function OrderDesk({orders,rows,view,apply,open,batch,filtered}:P
    {pick.length?sheet:<strong>اكتمل التجهيز</strong>}
   </details>}
   {batch&&rows.length>list.length&&<small>استُبعد {rows.length-list.length} من كشف التجهيز بسبب حالة الشحنة.</small>}
+  </div></details>
+  {filtered&&<div className="desk-applied"><span>{shortcuts.find(s=>s.key===task)?.title||(view.scope.from&&view.scope.from===view.scope.to?'طلبات '+view.scope.from:view.filter!=='all'?stageNames[view.filter]:'نتائج مخصّصة')}{task==='balance'?' · '+money(due):''}</span><button onClick={()=>apply(baseline)}><X size={14}/>عرض الكل</button></div>}
+  {task==='balance'&&<small className="task-help">المتبقي حسب الدفعات المسجّلة في ركن للطلبات المسلّمة {batch?'المحددة':''}. طابقه مع كشف درب السبيل قبل التسوية.</small>}
+  {task==='sms'&&<small className="task-help">رسائل فشل إرسالها أو لم تتأكد حالتها. راجع سجل رِسالة قبل إعادة الإرسال.</small>}
+  {task==='due'&&<small className="task-help">طلبات مؤجلة أو تعذّر توصيلها وحان موعد الاتصال المسجّل بتوقيت ليبيا.</small>}
+  {error&&<div role="alert" className="desk-error">{error}<button onClick={()=>void run()} disabled={busy}>إعادة التحميل</button></div>}
   {printing&&createPortal(<section className="paper-pick" dir="rtl"><h2>ركن · كشف تجهيز {pick.length} طلب</h2><p>{new Date().toLocaleString('ar-LY',{timeZone:'Africa/Tripoli'})}</p>{sheet}</section>,document.body)}
  </div>
 }
