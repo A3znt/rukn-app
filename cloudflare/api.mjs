@@ -1,3 +1,5 @@
+import {findStoredShipment} from './core.mjs';
+import {verifyRedirectPair} from '../shared/parcel-redirect.mjs';
 import {paymentInput,paymentLog,electronic} from './customer-payment.mjs';
 import {orderDesk} from './order-desk.mjs';
 import { trackParcel } from './parcel-trace.mjs';
@@ -91,6 +93,12 @@ export default async function handler(request) {
         return json({ ok: true, data: { shippingRevision: await carrierRevision(isAdmin?'admin':actor.id), shippingReport: isAdmin ? await syncReport() : null,
           notifications: await listNotifications(actor.id) } });
       case 'orderDesk': return json({ok:true,data:await orderDesk(actor,input,requireOwnOrder)});
+      case 'checkRedirect': {
+        const {data:source}=await requireOwnOrder(input.id);
+        const {data:target}=await requireOwnOrder(input.targetId);
+        const data=await verifyRedirectPair(source,target,await listOrders(),findStoredShipment);
+        return json({ok:true,data});
+      }
       case 'trackParcel': {
         const { data } = await requireOwnOrder(input.id);
         return json({ok:true,data:await trackParcel(data)});

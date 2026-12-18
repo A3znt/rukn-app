@@ -650,7 +650,7 @@ function completeEmptyShipmentList(payload) {
   return true;
 }
 
-async function findStoredShipment(order, { confirmAbsence = false } = {}) {
+export async function findStoredShipment(order, { confirmAbsence = false } = {}) {
   const reference = String(order.shipmentReference || '');
   const listed = await darb('GET', `/api/local/shipments/?reference=${encodeURIComponent(reference)}`);
   const rows = Array.isArray(listed) ? listed : listed?.results;

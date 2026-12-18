@@ -72,3 +72,19 @@ test('All matching parcels are searchable except disputed or already replaced or
  assert.equal(ids(buildReplacementSuggestions([cancelled,...items,ready('review',{paymentReview:true})])).length,8);
  assert.equal(buildReplacementSuggestions([cancelled,...items,order('new',{replacementOfId:cancelled.id})]).size,0);
 });
+
+import {verifyRedirectPair,redirectText} from '../shared/parcel-redirect.mjs';
+test('redirect request uses both carrier references and excludes same customer and wrong city',async()=>{
+ const old={...cancelled,shipmentId:'old',phone:'0910000000',shipmentReference:'100001'};
+ const next=order('new',{shipmentId:'new',city:'بنغازي',phone:'0920000000',shipmentReference:'200002'});
+ const lookup=o=>({_id:o.shipmentId,reference:o.shipmentReference,status:o.darbStatus,to:{city:o.city}});
+ const {message}=await verifyRedirectPair(old,next,[old,next],lookup);
+ for(const value of ['100001','200002','جنزور','بنغازي'])assert.ok(message.includes(value));
+ assert.ok(!message.includes(next.phone));
+ assert.equal(redirectText(old,{...next,shipmentReference:''}),'');
+ assert.equal(ids(buildReplacementSuggestions([old,{...next,additionalPhones:['+218910000000']}])).length,0);
+ assert.match(redirectText(old,{...next,city:old.city}),/داخل جنزور/);
+ for(const patch of [{status:'completed'},{reference:'wrong'},{to:{city:'طرابلس'}},{_id:'wrong'}]){
+  await assert.rejects(verifyRedirectPair(old,next,[old,next],o=>o.id===next.id?{...lookup(o),...patch}:lookup(o)));
+ }
+});

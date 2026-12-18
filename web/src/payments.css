@@ -27,3 +27,11 @@
 .payments .copy-button,.parcel-matches .copy-button{display:inline-flex;gap:7px;align-items:center;justify-content:center;border:1px solid #dfceba;background:white;color:#714b28;border-radius:11px;min-height:40px;padding:7px 12px;font:inherit}
 .parcel-matches input[type=search]{width:100%;padding:12px;background:white;border:1px solid #dfceba;border-radius:12px;margin-block:10px}
 .parcel-matches small{line-height:1.65;color:#725944}
+
+.parcel-matches .payment-jumps button[aria-pressed=true]{background:#513a29;color:white}
+.route-codes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.route-codes span{display:grid;gap:4px;padding:10px;background:#fff;border-radius:10px;color:#654a33}
+.route-codes bdi{font-weight:700;overflow-wrap:anywhere}
+.parcel-matches details p{white-space:pre-line;line-height:1.75}
+.parcel-matches .copy-button{background:#533b2b;color:white;padding:12px}
+.parcel-matches summary{cursor:pointer}
