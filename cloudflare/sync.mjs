@@ -1,3 +1,4 @@
+import { remindReservations } from './reservations.mjs';
 import {remind} from './followup.mjs';
 import { demandPlan } from '../shared/inventory.mjs';
 import { listStock } from './inventory.mjs';
@@ -133,6 +134,7 @@ export default async function handler() {
   }
   try { await saveSyncReport({ ...stats, finishedAt:new Date().toISOString() }); }
   catch { console.error('Could not save carrier sync report'); }
+  try { await remindReservations(); } catch { console.error('Reservation reminder failed'); }
   try { await maybeSendMorningDigest(); }
   catch (error) { console.error('Morning digest failed', error instanceof Error ? error.message : error); }
 }

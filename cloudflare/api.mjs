@@ -4,6 +4,7 @@ import {paymentInput,paymentLog,electronic} from './customer-payment.mjs';
 import {orderDesk} from './order-desk.mjs';
 import { trackParcel } from './parcel-trace.mjs';
 import {followUpPatch} from './followup.mjs';
+import { reservations, cancelReservation, releaseReservation, saveReservation } from './reservations.mjs';
 import { ordersStore } from './runtime.mjs';
 import { canSettleOrderCommission, carrierArchivedOrder } from './order-accounting.mjs';
 import { carrierRevision, syncReport, signalCarrierChange } from './carrier-sync-state.mjs';
@@ -73,7 +74,7 @@ export default async function handler(request) {
           commissionAmount: Number(order.commissionAmount || 0), commissionEarnedAt: order.commissionEarnedAt || '',
           commissionPaidAt: order.commissionPaidAt || '',
         }));
-        return json({ ok: true, data: { actor, shippingRevision, shippingReport: isAdmin ? await syncReport() : null, orders: orders.filter(o => !o.deletedAt), settings: await settings(), resalaConfigured: resalaReady(),
+        return json({ ok: true, data: { actor, reservations: await reservations(actor), shippingRevision, shippingReport: isAdmin ? await syncReport() : null, orders: orders.filter(o => !o.deletedAt), settings: await settings(), resalaConfigured: resalaReady(),
           notifications: await listNotifications(actor.id), vapidPublicKey: env('VAPID_PUBLIC_KEY'),
           managers: actor.id==='admin'?team.filter(a=>a.manager).map(publicAgent):[],
           agents: agents.map((agent) => ({ ...publicAgent(agent), devices: devices.filter(d => d.value.agentId === agent.id).length, ...commissionSummary(allOrders.filter((order) => order.agentId === agent.id)) })),
@@ -223,11 +224,21 @@ export default async function handler(request) {
       case 'migrateOrderCodes':
         requireAdmin();
         return json({ ok: true, data: await migrateOrderCodes(await listOrders(), await listAgents()) });
+      case 'cancelReservation':
+        return json({ok:true,data:await cancelReservation(input,actor)});
+      case 'saveReservation':
+      case 'releaseReservation':
       case 'createOrder': {
         const requestedId = isAdmin ? String(input.order?.agentId || '') : actor.id;
         const agent = requestedId ? await readAgent(requestedId) : null;
         if (requestedId && (!agent || !agent.enabled || agent.manager)) throw new Error('المندوبة المختارة غير متاحة.');
-        const order = await createOrder(input.order || {}, agent, actor);
+        if (input.action==='saveReservation') return json({ok:true,data:await saveReservation(input,actor,requestedId)});
+        if (input.action==='createOrder' && /^[a-f0-9-]{36}$/.test(input.order?.id) && await ordersStore().get('reservations/'+input.order.id)) {
+          throw Error('هذا الطلب محجوز. افتحه من قائمة الحجوزات.');
+        }
+        const order = input.action==='releaseReservation'
+          ? await releaseReservation(input,actor,creator=>createOrder(input.order,agent,creator))
+          : await createOrder(input.order || {}, agent, actor);
         if (!isAdmin && order.agentId !== actor.id) throw new Error('معرّف الطلب مستخدم. أنشئي طلبًا جديدًا.');
         try {
           await createAdminNotification(`new-order:${order.id}`, { kind: 'new_order', orderId: order.id,

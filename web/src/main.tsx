@@ -25,6 +25,8 @@ import './wallet.css';
 import './sms.css';
 import './studio-theme.css';
 import './rukn-motion.css';
+import Reservations,{todayLY} from './Reservations';
+import type {Reservation} from './api';
 import OrderForm from './OrderForm';
 import TrashDialog from './TrashDialog';
 import InventoryPage from './InventoryPage';
@@ -117,6 +119,7 @@ function App() {
   const [editing, setEditing] = useState<Order | null>(null);
   const [trash, setTrash] = useState<Order[] | null>(null);
   const [customerHistoryOpen, setCustomerHistoryOpen] = useState(false);
+  const [booking,setBooking]=useState<{row:Reservation;send:boolean}|null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [replacementSource, setReplacementSource] = useState<Order | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -189,7 +192,7 @@ function App() {
     setEditing(null);
     setTrash(null);
     setCustomerHistoryOpen(false);
-    setFormOpen(false); setReplacementSource(null);
+    setBooking(null); setFormOpen(false); setReplacementSource(null);
     setMenuOpen(false);
     setNotificationsOpen(false);
     setPhoneEnabled(false);
@@ -485,6 +488,14 @@ function App() {
   }
   async function create(input: OrderInput) {
     try {
+      if(input.reservedDate!==undefined || booking) {
+        const send=booking?.send;
+        const result=await action(()=>api<Order|true>(send?'releaseReservation':'saveReservation',{order:input,date:input.reservedDate,version:booking?.row.version}),send?'تم تحويل الحجز إلى طلب. راجع حالة الشحنة.':'تم حفظ الحجز في الطلبات دون إرسال.');
+        if(!booking)saveDraft(data.actor);
+        setFormOpen(false);setBooking(null);navigate('orders');
+        if(result&&result!==true)setSelected(result);
+        return;
+      }
       const result = await action(() => api<Order>('createOrder', { order: input }), 'تم حفظ الطلب، افتح التفاصيل لمراجعة حالة الشحنة.');
       if(result && !replacementSource) saveDraft(data.actor);
       setFormOpen(false); setReplacementSource(null); setSelected(result || null);
@@ -616,12 +627,14 @@ function App() {
           </div>
           <button type="button" className="desk-link" onClick={()=>navigate('attention')}><ListTodo size={19}/> <span>تحتاج متابعة</span><b>{actionQueue.length}</b><ArrowLeft size={17}/></button>
           <ActivityChart days={weeklyActivity} onInspect={date=>{openOrders('all');setScope({...blankScope,from:date,to:date})}}/></div>
+          {data.reservations?.some(r=>r.date<=todayLY())&&<button className="desk-link" onClick={()=>openOrders('all')}><Clock3 size={18}/> حجوزات حان موعدها <b>{data.reservations.filter(r=>r.date<=todayLY()).length}</b><ArrowLeft size={18}/></button>}
           {data.actor.role === 'admin' && <ReviewDesk data={data} open={setSelected} team={()=>navigate('team')} />}
 
           {!data.shippingReport && smsCreditFailures > 0 && <div className="notice sms-credit-warning" role="alert"><CircleAlert size={20} /><span><strong>تعذّر إرسال رسائل {smsCreditFailures} طلب.</strong> رِسالة أبلغت أن الرصيد لم يكفِ وقت الإرسال. {data.actor.role === 'admin' ? 'اشحن الرصيد ثم افتح الطلبات لإعادة إرسال الرسائل الفاشلة.' : 'أبلغ المدير بشحن الرصيد، وبعدها افتح طلبك لإعادة الإرسال.'}</span>{data.actor.role === 'admin' && <a href="https://dashboard.resala.ly/" target="_blank" rel="noopener noreferrer">فتح رِسالة <ArrowUpLeft size={16} /></a>}</div>}
           {!data.shippingReport && uncertainSmsCount > 0 && <div className="notice attention" role="alert"><CircleAlert size={20} /><span><strong>حالة رسائل {uncertainSmsCount} طلب غير مؤكدة.</strong> {data.actor.role === 'admin' ? 'راجع سجل رِسالة قبل أي إعادة؛ قد تكون الرسائل وصلت.' : 'أبلغ المدير ليتحقق من سجل رِسالة قبل أي إعادة.'}</span><button onClick={() => navigate('orders')}>عرض الطلبات <ArrowLeft size={16} /></button></div>}
           {phoneSupported && !phoneEnabled && <div className="notice notification-invite"><Bell size={20} /><span><strong>تحديثات ركن توصلك على الهاتف.</strong> فعّل الإشعارات لتصلك الرسائل وتحديثات الطلبات حتى لو ركن مقفول.</span><button onClick={() => void enablePhoneNotifications()}>تفعيل الإشعارات <ArrowLeft size={16} /></button></div>}
           {data.actor.role === 'admin' && !data.resalaConfigured && <div className="notice"><MessageCircle size={20} /><span><strong>رسائل الزبائن تنتظر قوالب رسالة.</strong> أضف معرّفَي القالبين المعتمدين على الخادم لتبدأ الرسائل التلقائية.</span><button onClick={() => navigate('settings')}>التفاصيل <ArrowLeft size={16} /></button></div>}
+          <details className="overview-more"><summary>تفاصيل الأداء والمراجعة اليومية</summary>
           <button type="button" className="btn ghost rhythm-inventory-quick" onClick={() => navigate('inventory')}><Box size={17} /> عرض المخزون والتصنيع</button>
           <div className="section-heading"><div><span className="overline">ملخص الطلبات</span><h2>أرقامك بنظرة واحدة</h2></div><span className="muted">تتحدث تلقائيًا مع كل طلب</span></div>
           <div className="metric-grid">
@@ -631,6 +644,7 @@ function App() {
           </div>
         {data.actor.role === 'admin' && <DailyReviewPanel orders={data.orders} reviewedIds={data.dailyReviewedIds} date={data.dailyReviewDate} busy={busy} onOpen={setSelected} onReview={async (id) => { try { const result = await action(() => api<{ order: Order & { deletedAt?: string } }>('reviewShipment', { id })); setToast(result.order.deletedAt ? 'نُقل الطلب إلى المحذوفات' : 'تم فحص الشحنة في درب السبيل وتسجيل مراجعتها اليوم'); } catch { /* action displays the error */ } }} />}
 
+          </details>
           <section className="live-desk">
             <div className="panel">
               <header><h2>أحدث الطلبات</h2><button type="button" onClick={()=>navigate('orders')}>عرض الكل <ArrowLeft size={16}/></button></header>
@@ -658,6 +672,7 @@ function App() {
         {lastSyncedAt && view === 'orders' && <>
           <div className="orders-head"><h1>الطلبات <small aria-live="polite">{visible.length}</small></h1>
            <button type="button" className="density-switch" aria-label="عرض مكثّف" aria-pressed={dense} title="تغيير كثافة القائمة" onClick={()=>{setDense(!dense);try{localStorage.setItem('rukn:compact-rows',dense?'0':'1')}catch{/* Device storage is optional. */}}}>{dense?<Rows3 size={18}/>:<Rows4 size={18}/>}<span>{dense?'عرض مريح':'عرض مكثّف'}</span></button><button type="button" className="btn primary" onClick={()=>setFormOpen(true)}><Plus size={18}/>طلب جديد</button></div>
+          <Reservations rows={data.reservations||[]} busy={busy} edit={(row,send)=>{setBooking({row,send});setFormOpen(true)}} cancel={row=>{void action(()=>api('cancelReservation',{id:row.order.id,version:row.version}),'تم إلغاء الحجز').catch(()=>{})}}/>
           <div className="panel list-panel order-hub">
             <div className="search"><Search size={18} /><input ref={searchInputRef} type="search" aria-label="بحث في الطلبات" placeholder="بحث بالاسم، الهاتف، المدينة أو الكود…" onPaste={e=>{const text=e.clipboardData.getData("text");if(codeList(text).length){e.preventDefault();setQuery(text.replace(/\s+/g," ").trim())}}} value={query} onChange={(e) => setQuery(e.target.value)} />{query?<button type="button" aria-label="مسح البحث" onClick={()=>{setQuery('');searchInputRef.current?.focus()}}><X size={18}/></button>:<kbd dir="ltr">Ctrl K</kbd>}</div>
             <CodeResults query={query} rows={visible} clear={()=>setQuery('')}/>
@@ -757,7 +772,7 @@ function App() {
       }} />}
     {customerHistoryOpen && <CustomerHistoryPanel onClose={() => setCustomerHistoryOpen(false)} />}
     {editing && <EditOrder order={editing} actor={data.actor} agents={data.agents} busy={busy} close={() => setEditing(null)} save={async form => { try { const result = await action(() => api<Order>('editOrder', { id:editing.id, version:editing.updatedAt, order:form }), 'حُفظت التعديلات'); setEditing(null); setSelected(result); } catch { /* toast */ } }} />}
-    {formOpen && <OrderForm history={data.orders} replacement={replacementSource ? replacementDraft(replacementSource, data.settings.serviceId) : undefined} replacementOfNumber={replacementSource ? orderNumber(replacementSource) : undefined} onClose={() => { setFormOpen(false); if (replacementSource) setSelected(replacementSource); setReplacementSource(null); }} onCreate={create} busy={busy} defaultServiceId={data.settings.serviceId} agents={data.agents} actor={data.actor} />}
+    {formOpen && <OrderForm booking={booking?{...booking.row.order,reservedDate:booking.send?undefined:booking.row.date}:undefined} release={booking?.send} history={data.orders} replacement={replacementSource ? replacementDraft(replacementSource, data.settings.serviceId) : undefined} replacementOfNumber={replacementSource ? orderNumber(replacementSource) : undefined} onClose={() => { setBooking(null); setFormOpen(false); if (replacementSource) setSelected(replacementSource); setReplacementSource(null); }} onCreate={create} busy={busy} defaultServiceId={data.settings.serviceId} agents={data.agents} actor={data.actor} />}
     {selected && !editing && <OrderDetails key={selected.id} linkedReplacement={data.orders.find((order) => order.replacementOfId === selected.id)} onPrepareReplacement={() => { setReplacementSource(selected); setSelected(null); setFormOpen(true); }} suggestions={replacements.get(selected.id)} onOpenReplacement={next=>{setSelected(next);if(next.readyToRetry&&canCorrectShipment(next))requestAnimationFrame(()=>document.getElementById('retry-shipment')?.scrollIntoView({block:'center'}))}} onEdit={() => setEditing(selected)} order={selected} onClose={() => setSelected(null)} onAction={async (name, params, success) => {
       try {
         const result = await action(() => api<Order>(name, { id: selected.id, ...params }), ['retryMessage', 'syncOrder'].includes(name) ? undefined : success);

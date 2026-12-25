@@ -646,6 +646,52 @@ test('old accepted SMS stops receipt polling after three days and stays safe fro
   } finally { globalThis.fetch = previousFetch; }
 });
 
+import { checkDate, saveReservation, releaseReservation, cancelReservation, reservations } from '../cloudflare/reservations.mjs';
+
+test('reservation date follows midnight in Tripoli and rejects invalid calendar days',()=>{
+  const today=tripoliClock(new Date('2026-12-31T22:05Z')).date;
+  assert.equal(today,'2027-01-01');
+  assert.throws(()=>checkDate('2026-12-31',today));
+  assert.throws(()=>checkDate('2027-02-29',today));
+  checkDate('2028-02-29',today);
+});
+
+test('booking is private, editable and separate from orders until manual release',async()=>{
+  await withContext({DB:fakeD1()},async()=>{
+    const actor={role:'agent',id:'test',name:'Test',username:'te'};
+    const admin={role:'admin',id:'admin'};
+    const order={id:crypto.randomUUID(),phone:'0941234567',customer:'Test',product:'Desk',quantity:1,
+      unitPrice:100,warehouseProductId:'desk',warehouseVariantId:'one',serviceId:'abc',city:'طرابلس',area:'عين زارة',address:'الشارع'};
+    const date='2099-01-01';
+    await assert.rejects(saveReservation({order:{...order,paid:1},date},actor,actor.id));
+    await saveReservation({order,date},actor,actor.id);
+    assert.equal((await reservations({...actor,id:'other'})).length,0);
+    const [row]=await reservations(admin);
+    assert.equal((await ordersStore().listValues({prefix:'orders/'})).length,0);
+    await assert.rejects(releaseReservation(row,actor,()=>assert.fail()),/موعد/);
+    await saveReservation({...row,date:tripoliClock().date},actor,actor.id);
+    await assert.rejects(cancelReservation({id:order.id,version:row.version},actor));
+    const [updated]=await reservations(actor);
+    await assert.rejects(releaseReservation(updated,actor,()=>{throw Error('price')}),/price/);
+    assert.equal((await reservations(actor)).length,1);
+    let count=0;
+    const send=()=>releaseReservation(updated,admin,async creator=>{
+      assert.equal(creator.username,actor.username);
+      count++;
+      await ordersStore().setJSON('orders/'+order.id,order);
+    });
+    const results=await Promise.allSettled([send(),send()]);
+    assert.equal(results.filter(r=>r.status==='fulfilled').length,1);
+    assert.equal(count,1);
+    assert.equal((await reservations(admin)).length,0);
+    order.id=crypto.randomUUID();
+    await saveReservation({order,date},actor,actor.id);
+    const [next]=await reservations(actor);
+    await cancelReservation({id:order.id,version:next.version},actor);
+    assert.equal((await reservations(admin)).length,0);
+  });
+});
+
 function fakeD1() {
   const records = new Map();
   return {
