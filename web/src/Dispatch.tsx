@@ -5,7 +5,33 @@ import {api,orderNumber,type Order,type Bootstrap} from './api';
 
 export function ManagerPanel({data,run,busy}:{data:Bootstrap;busy:boolean;run:<T>(task:()=>Promise<T>,success?:string)=>Promise<T>}){
  const accounts=data.actor.manager?[{...data.actor,enabled:true}]:data.managers||[];
- return <>{accounts.map(a=><Manager key={a.id} self={!!data.actor.manager} enabled={a.enabled} name={a.name} username={a.username||''} busy={busy} submit={async(action,body)=>{
+ const [password,setPassword]=useState('');
+ const [repeat,setRepeat]=useState('');
+ const team=[...data.agents,...(data.managers||[])];
+ const following=team.filter(a=>a.enabled&&a.followsExceptions);
+ return <>{data.actor.id==='admin'&&<details className="dispatch-card" open>
+   <summary><ShieldCheck size={21}/><span>متابعة الشحنات<small>المؤجلة وتعذّر التوصيل والملغية والراجعة حتى وهي في الطريق</small></span><b>{following.length} نشط</b></summary>
+   <p>تصلك تنبيهات كل الفريق مع رقم الطلب والسبب المتوفر. فعّل إشعارات الهاتف من جهاز المستلم.</p>
+   {team.map(a=><div key={a.id} style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,flexWrap:'wrap',paddingBlock:12,borderTop:'1px solid #8883'}}>
+     <div><strong>{a.name} <bdi>@{a.username}</bdi></strong><br/><small>{!a.enabled?'الحساب موقوف':a.devices? 'أجهزة مسجلة للإشعارات · '+a.devices:'داخل ركن فقط'} · {a.followsExceptions?'مشترك':'غير مشترك'}</small></div>
+     <button className="btn" disabled={busy||(!a.enabled&&!a.followsExceptions)} onClick={async()=>{
+       if(!a.followsExceptions&&!window.confirm('إرسال تنبيهات جميع الطلبيات المتعثرة وبيانات الزبائن إلى '+a.name+'؟'))return;
+       try{await run(()=>api('setExceptionAlerts',{id:a.id,enabled:!a.followsExceptions}),'تم تحديث التنبيهات')}catch{/* displayed by run */}
+     }}>{a.followsExceptions?'إيقاف المتابعة':'تفعيل المتابعة'}</button>
+   </div>)}
+   {!team.some(a=>a.username==='khalil'||a.name==='خليل')&&<details><summary>إضافة خليل مع تفعيل المتابعة</summary>
+   <p>حساب فريق عادي باسم دخول khalil بدون صلاحيات الإدارة.</p>
+   <form onSubmit={async e=>{
+      e.preventDefault();
+      if(password!==repeat||password.length<8)return;
+      try{await run(()=>api('createFollower',{agent:{name:'خليل',username:'khalil',password}}),'تم إنشاء حساب خليل وتفعيل المتابعة');setPassword('');setRepeat('')}catch{/* displayed by run */}
+   }}>
+     <input required type="password" autoComplete="new-password" minLength={8} maxLength={128} placeholder="كلمة مرور خليل" value={password} onChange={e=>setPassword(e.target.value)}/>
+     <input required type="password" autoComplete="new-password" placeholder="تأكيد كلمة المرور" value={repeat} onChange={e=>setRepeat(e.target.value)}/>
+     {repeat&&repeat!==password&&<small>الكلمتان غير متطابقتين</small>}
+     <button className="btn primary" disabled={busy||password.length<8||password!==repeat}>إضافة خليل وتفعيل التنبيهات</button>
+   </form></details>}
+ </details>}{accounts.map(a=><Manager key={a.id} self={!!data.actor.manager} enabled={a.enabled} name={a.name} username={a.username||''} busy={busy} submit={async(action,body)=>{
    await run(()=>api(action,{...body,id:a.id}),'تم تحديث حساب المسؤول');
  }}/>)}</>;
 }

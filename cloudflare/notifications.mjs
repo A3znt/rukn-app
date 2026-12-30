@@ -20,7 +20,7 @@ export function carrierEvent(record) {
   const timelineStatus = normalizeStatus(latest?.status || latest?.type);
   const selected = [status, ...(status ? [] : [timelineStatus])].find((value) =>
     isReturnInTransit(value) || ['postponed', 'deferred', 'rescheduled', 'delayed', 'مؤجل', 'مؤجلة', 'تم_التأجيل',
-      'failed', 'undelivered', 'delivery_failed', 'attempt_failed', 'تعذر', 'تعذر_التسليم', 'فشل_التوصيل',
+      'failed', 'undelivered', 'delivery_failed', 'attempt_failed', 'تعذر', 'تعذر_التسليم', 'تعذر_التوصيل', 'فشل_التوصيل',
       'cancelled', 'canceled', 'ملغي', 'ملغية', 'تم_الإلغاء',
       'returned', 'return', 'مرتجع', 'راجعة', 'راجع'].includes(value));
   if (!selected) return null;
@@ -179,7 +179,19 @@ export async function createAdminNotification(key, details) {
 }
 
 export async function createCarrierNotification(order, event) {
-  if (event.kind === 'postponed' && !event.reason) return null;
+  const followers = [];
+  if (['postponed','delivery_failed','cancelled','returning','returned'].includes(event.kind)) {
+    try {
+      const accounts = await ordersStore().listValues({ prefix: 'agents/' });
+      for (const {value} of accounts) {
+        if (value?.enabled && value.followsExceptions === true && agentIdValid(value.id)) followers.push(value.id);
+      }
+    } catch (error) {
+      console.error('exception_followers_unavailable', error.name);
+    }
+  }
+  const followersOnly = event.kind === 'postponed' && !event.reason;
+  if (followersOnly && !followers.length) return null;
   const signature = `${order.id}\n${event.kind}\n${event.reason}\n${event.eventId}`;
   const id = (await pushKey(signature)).slice(5);
   const title = event.kind === 'postponed' ? 'طلبية مؤجّلة' : event.kind === 'cancelled' ? 'طلبية ملغية'
@@ -188,7 +200,7 @@ export async function createCarrierNotification(order, event) {
   const location = [order.city, order.area].filter(Boolean).join('، ');
   const body = `${number} · ${order.customer}${location ? ` · ${location}` : ''}${order.shipmentReference ? ` · درب السبيل ${order.shipmentReference}` : ''} · ${event.reason ? `السبب: ${event.reason}` : 'السبب غير متوفر بعد.'}`;
   const createdAt = new Date().toISOString();
-  const recipients = [...new Set(['admin', order.createdById, ...(event.kind === 'postponed' ? [] : [order.agentId])]
+  const recipients = [...new Set(followersOnly ? followers : ['admin', ...followers, order.createdById, ...(event.kind === 'postponed' ? [] : [order.agentId])]
     .filter((recipient) => recipient === 'admin' || agentIdValid(recipient)))];
   const notifications = await Promise.all(recipients.map(async (recipient) => {
     const notification = { id, agentId: recipient, orderId: order.id, kind: event.kind, title, body,
