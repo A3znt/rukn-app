@@ -14,7 +14,7 @@ function validatePassword(password) {
 const sign = (value) => createHmac('sha256', env('APP_TOKEN')).update(`agent:${value}`).digest('hex');
 
 export function publicAgent(agent) {
-  return { id: agent.id, name: agent.name, username: agent.username, enabled: agent.enabled, createdAt: agent.createdAt };
+  return { followsExceptions: agent.followsExceptions === true, id: agent.id, name: agent.name, username: agent.username, enabled: agent.enabled, createdAt: agent.createdAt };
 }
 export async function listAgents() {
   const agents = (await ordersStore().listValues({ prefix: 'agents/' })).map(({ value }) => value);
@@ -24,7 +24,7 @@ export async function readAgent(id) {
   if (!/^[a-f0-9-]{36}$/.test(id || '')) return null;
   return ordersStore().get(agentKey(id), { type: 'json' });
 }
-export async function createAgent(input, manager=false) {
+export async function createAgent(input, manager=false, followsExceptions=false) {
   const name = String(input?.name || '').trim().slice(0, 80);
   const username = String(input?.username || '').trim().toLowerCase();
   if (name.length < 2 || !/^[a-z0-9._-]{3,32}$/.test(username)) throw new Error('اكتب اسم المندوبة واسم دخول إنجليزي من 3 أحرف على الأقل.');
@@ -36,7 +36,7 @@ export async function createAgent(input, manager=false) {
   const password = input?.password;
   validatePassword(password);
   const salt = randomBytes(16).toString('hex');
-  const agent = { id: randomUUID(), name, username, manager, salt, passwordHash: passwordHash(password, salt),
+  const agent = { id: randomUUID(), name, username, manager, followsExceptions, salt, passwordHash: passwordHash(password, salt),
     enabled: true, sessionVersion: 1, createdAt: new Date().toISOString() };
   const result = await ordersStore().setJSON(agentKey(agent.id), agent, { onlyIfNew: true });
   if (!result.modified) throw new Error('تعذر إنشاء الحساب. حاول مرة ثانية.');

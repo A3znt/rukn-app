@@ -16,6 +16,10 @@ export default function TeamPage({ agents, finance, requests, busy, run, onEnter
   const [password, setPassword] = useState('');
   const [passwordConfirm, setPasswordConfirm] = useState('');
   const [transferReferences, setTransferReferences] = useState<Record<string, string>>({});
+  const [search,setSearch]=useState('');
+  const [group,setGroup]=useState('all');
+  const visible=agents.filter(a=>[a.name,a.username].some(v=>v.toLowerCase().includes(search.trim().toLowerCase())) &&
+    (group==='all'||(group==='active'&&a.enabled)||(group==='paused'&&!a.enabled)||(group==='due'&&a.due>0)));
   const due = agents.reduce((sum, agent) => sum + agent.due, 0);
   const paid = agents.reduce((sum, agent) => sum + agent.paid, 0);
   const earned = agents.reduce((sum, agent) => sum + agent.earned, 0);
@@ -69,12 +73,18 @@ export default function TeamPage({ agents, finance, requests, busy, run, onEnter
     </div>
     {finance && <FinanceOverview finance={finance} paidThenReturned={agents.reduce((sum, agent) => sum + (agent.paidThenReturned || 0), 0)} />}
     <section className="panel payout-admin"><div className="panel-head"><div><span className="overline">صرف العمولات</span><h2>طلبات السحب</h2></div><span>{requests.filter((request) => ['pending', 'processing'].includes(request.status)).length} قيد المراجعة</span></div>{requests.length ? requests.map((request) => <article key={request.id} className="payout-admin-row"><div><strong>{request.agentName} · {money(request.amount)}</strong><span>{request.orderIds.length} طلبية مسلّمة · {request.status === 'completed' ? 'تم الصرف' : request.status === 'processing' ? 'قيد الإكمال' : request.status === 'cancelled' ? 'ملغي' : 'بانتظار الصرف'}</span><span>{request.profile.accountHolder} · {request.profile.method === 'bank' ? `${request.profile.bankName} · ${request.profile.accountNumber}` : request.profile.method === 'transfer' ? `حوالة ${request.profile.phone}` : 'نقدًا'}</span>{request.profile.notes && <small>{request.profile.notes}</small>}</div>{['pending', 'processing'].includes(request.status) ? <div className="payout-admin-action"><input aria-label={`سند صرف ${request.agentName}`} placeholder="رقم الحوالة أو سند الصرف" value={transferReferences[request.id] ?? request.transferReference ?? ''} onChange={(event) => setTransferReferences({ ...transferReferences, [request.id]: event.target.value })} /><button className="btn primary" disabled={busy || (transferReferences[request.id] ?? request.transferReference ?? '').trim().length < 3} onClick={() => void complete(request)}>تسجيل الصرف</button>{request.status === 'pending' && <button className="btn ghost" disabled={busy} onClick={() => void cancel(request)}>إلغاء</button>}</div> : request.status === 'completed' ? <small>صُرف {money(request.paidAmount ?? request.amount)} · السند {request.transferReference}</small> : null}</article>) : <p className="team-empty">لا توجد طلبات سحب بعد.</p>}</section>
-    <div className="team-layout"><section className="panel team-panel"><div className="panel-head"><div><span className="overline">الحسابات والعمولات</span><h2>المندوبات</h2></div></div>
-      {agents.length ? agents.map(agent => <article className="agent-card" key={agent.id}>
+    <div className="team-layout"><section className="panel team-panel"><div className="panel-head"><div><span className="overline">الحسابات والعمولات</span><h2>حسابات الفريق · {visible.length}</h2></div></div>
+      <div style={{display:'flex',flexWrap:'wrap',gap:8,marginBlock:12}}>
+        <input style={{flex:'1 1 160px',minWidth:0}} type="search" aria-label="بحث في الحسابات" placeholder="الاسم أو اسم الدخول" value={search} onChange={e=>setSearch(e.target.value)}/>
+        <select aria-label="تصفية الحسابات" value={group} onChange={e=>setGroup(e.target.value)}>
+          <option value="all">كل الحسابات</option><option value="active">النشطة</option><option value="paused">الموقوفة</option><option value="due">لها مستحقات</option>
+        </select>
+      </div>
+      {visible.length ? visible.map(agent => <article className="agent-card" key={agent.id}>
         <div className="agent-card-head"><span className="customer-avatar">{agent.name.slice(0, 1)}</span><div><strong>{agent.name}</strong><small dir="ltr">@{agent.username}</small></div><span className={`agent-state ${agent.enabled ? '' : 'disabled'}`}>{agent.enabled ? 'نشطة' : 'موقوفة'}</span></div>
         <div className="agent-stats"><span>الطلبات <b>{agent.assigned}</b></span><span>المسلّمة <b>{agent.delivered}</b></span><span>المكتسب <b>{money(agent.earned)}</b></span><span>المصروف <b>{money(agent.paid)}</b></span><span>المستحق <b>{money(agent.due)}</b></span></div>
         <div className="agent-actions"><button className="btn primary" disabled={busy || agent.due <= 0 || requests.some((request) => request.agentId === agent.id && ['pending', 'processing'].includes(request.status))} onClick={() => void pay(agent)}>تسجيل صرف {money(agent.due)}</button><button className="btn ghost" disabled={busy} onClick={() => { setEditing(agent); setEditName(agent.name); setEditUsername(agent.username); setPassword(''); setPasswordConfirm(''); }}>إدارة الحساب</button></div>
-      </article>) : <p className="team-empty">أضف أول مندوبة لتظهر حساباتها وعمولاتها هنا.</p>}
+      </article>) : <p className="team-empty">{agents.length?'لا توجد حسابات مطابقة':'أضف أول حساب للفريق هنا.'}</p>}
     </section><section className="panel team-panel add-agent"><div className="panel-head"><div><span className="overline">إضافة حساب</span><h2>مندوبة جديدة</h2></div><Plus size={20} /></div><p>اكتب كلمة المرور التي تريدها بنفسك، من 8 أحرف على الأقل.</p>
       <label className="field"><span>الاسم</span><input value={name} onChange={event => setName(event.target.value)} placeholder="اسم المندوبة" /></label>
       <label className="field"><span>اسم الدخول بالإنجليزية</span><input dir="ltr" value={username} onChange={event => setUsername(event.target.value)} placeholder="مثال: saja" autoCapitalize="none" /></label>

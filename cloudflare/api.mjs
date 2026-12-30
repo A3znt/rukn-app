@@ -10,7 +10,7 @@ import { canCorrectShipment } from '../shared/shipment-recovery.mjs';
 import { canAgentDeletePendingShipment, canAgentTrashOrder } from '../shared/order-trash.mjs';
 import { removeOrder, deleteVerifiedPendingShipment, createOrder, darb, editPendingShipment, ensureValidCollection, env, json, linkShipmentReference, listDeliveryLocations, listOrders, listWarehouseProducts, quoteOrder, readOrder, resalaReady, retryShipment, sameOrigin, shippingComponents, syncSmsDelivery, sendPostponementSms,
   saveSettings, sendStageSms, settings, syncOrder, updateOrder } from './core.mjs';
-import { agentSessionCookie, changeOwnAgentPassword, createAgent, getActor, listAgents, publicAgent, readAgent, resetAgentPassword, setAgentEnabled, updateAgentProfile } from './team.mjs';
+import { changeAgent, agentSessionCookie, changeOwnAgentPassword, createAgent, getActor, listAgents, publicAgent, readAgent, resetAgentPassword, setAgentEnabled, updateAgentProfile } from './team.mjs';
 import { createAdminNotification, createManualNotifications, createRecipientNotification, listNotifications, markAllNotificationsRead, markNotificationRead, removePushSubscription, savePushSubscription, testPhonePush } from './notifications.mjs';
 import { dailyReviewedIds, reviewShipment, tripoliClock } from './daily-review.mjs';
 import { migrateOrderCodes } from './order-codes.mjs';
@@ -51,6 +51,14 @@ export default async function handler(request) {
       if(target?.manager && actor.id!=='admin')throw Error('إدارة حساب المسؤول متاحة للمالك فقط.');
     }
     switch (input.action) {
+      case 'createFollower':
+      case 'setExceptionAlerts': {
+        if (!isAdmin || actor.id !== 'admin') throw Error('إدارة تنبيهات الفريق متاحة للمالك فقط.');
+        if (input.action === 'createFollower') return json({ok:true,data:await createAgent(input.agent || {}, false, true)});
+        const target = await readAgent(input.id);
+        if (!target || typeof input.enabled !== 'boolean' || (!target.enabled && input.enabled)) throw Error('راجع الحساب وحالة التنبيهات.');
+        return json({ok:true,data:publicAgent(await changeAgent(target.id, { followsExceptions: input.enabled }))});
+      }
       case 'createManager': {
         if(!isAdmin||actor.id!=='admin')throw Error('إضافة مسؤول متاحة للمالك فقط.');
         return json({ok:true,data:await createAgent(input.agent||{},true)});
@@ -72,7 +80,7 @@ export default async function handler(request) {
         }));
         return json({ ok: true, data: { actor, shippingRevision, shippingReport: isAdmin ? await syncReport() : null, orders: orders.filter(o => !o.deletedAt), settings: await settings(), resalaConfigured: resalaReady(),
           notifications: await listNotifications(actor.id), vapidPublicKey: env('VAPID_PUBLIC_KEY'),
-          managers: actor.id==='admin'?team.filter(a=>a.manager).map(publicAgent):[],
+          managers: actor.id==='admin'?team.filter(a=>a.manager).map(a=>({...publicAgent(a),devices:devices.filter(d=>d.value.agentId===a.id).length})):[],
           agents: agents.map((agent) => ({ ...publicAgent(agent), devices: devices.filter(d => d.value.agentId === agent.id).length, ...commissionSummary(allOrders.filter((order) => order.agentId === agent.id)) })),
           commission: commissionSummary(assignedOrders), walletEntries,
           payoutProfile: isAdmin ? null : await getPayoutProfile(actor.id),
